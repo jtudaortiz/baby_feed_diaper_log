@@ -1,0 +1,854 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#F6F2EA">
+<title>Registro del bebé</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+  Layout concept: single-column mobile app, tab bar under header switches
+  between four views (Hoy / Calendario / Estadísticas / Historial); four
+  thumb-reach action buttons stay pinned to the bottom across all views.
+  Color: warm paper / deep slate neutrals; each event type gets its own
+  accent (ámbar=biberón, salvia=pañal, lavanda=comprobación, azulado=medida).
+*/
+:root {
+  --bg: #F6F2EA;
+  --bg-elevated: #FFFFFF;
+  --bg-sunken: #EFE9DC;
+  --text: #2B2A28;
+  --text-dim: #726C60;
+  --border: #E4DDCE;
+  --milk: #C9973F;
+  --milk-bg: #FBF1DD;
+  --diaper: #5B8A78;
+  --diaper-bg: #E6EFE9;
+  --check: #7C7FC4;
+  --check-bg: #EBEBF7;
+  --measure: #5A84A8;
+  --measure-bg: #E6EEF4;
+  --pis-dot: #6FA7D6;
+  --danger: #C1543E;
+  --shadow: 0 1px 2px rgba(43,42,40,0.06), 0 1px 1px rgba(43,42,40,0.04);
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #171B21;
+    --bg-elevated: #1F242C;
+    --bg-sunken: #11151A;
+    --text: #E9E6DF;
+    --text-dim: #9A968B;
+    --border: #2C323C;
+    --milk-bg: #362D19;
+    --diaper-bg: #1D2C25;
+    --check-bg: #23243A;
+    --measure-bg: #1B2733;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 1px 1px rgba(0,0,0,0.2);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #171B21;
+  --bg-elevated: #1F242C;
+  --bg-sunken: #11151A;
+  --text: #E9E6DF;
+  --text-dim: #9A968B;
+  --border: #2C323C;
+  --milk-bg: #362D19;
+  --diaper-bg: #1D2C25;
+  --check-bg: #23243A;
+  --measure-bg: #1B2733;
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 1px 1px rgba(0,0,0,0.2);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+#app { max-width: 480px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+
+header.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+  background: var(--bg);
+  padding: 16px 20px 0;
+}
+header.top .title-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+header.top h1 { font-size: 18px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+header.top .date { font-size: 12.5px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+nav.tabs {
+  display: flex; gap: 6px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+nav.tabs button {
+  flex: 1; white-space: nowrap;
+  padding: 8px 10px; border-radius: 10px; border: none;
+  background: transparent; color: var(--text-dim);
+  font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+nav.tabs button.active { background: var(--bg-sunken); color: var(--text); }
+
+main { flex: 1; padding: 14px 16px 150px; }
+.view { display: none; }
+.view.active { display: block; }
+
+/* shared metric cards */
+.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.metric { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow); }
+.metric .num { font-size: 25px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.metric .num small { font-size: 13px; font-weight: 600; color: var(--text-dim); }
+.metric .label { font-size: 12.5px; color: var(--text-dim); margin-top: 3px; }
+.metric.milk .num { color: var(--milk); }
+.metric.diaper .num { color: var(--diaper); }
+
+.since-row { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 16px; padding: 4px; margin-bottom: 16px; box-shadow: var(--shadow); }
+.since-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.since-item:last-child { border-bottom: none; }
+.since-item .who { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.dot.milk { background: var(--milk); }
+.dot.pis { background: var(--pis-dot); }
+.dot.caca { background: var(--diaper); }
+.dot.check { background: var(--check); }
+.dot.measure { background: var(--measure); }
+.since-item .ago { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.since-item .ago.stale { color: var(--danger); }
+
+.measure-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; margin-bottom: 16px; box-shadow: var(--shadow); display: flex; align-items: center; gap: 14px; }
+.measure-card .icon { width: 38px; height: 38px; border-radius: 10px; background: var(--measure-bg); display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+.measure-card .vals { display: flex; gap: 18px; }
+.measure-card .val b { font-size: 18px; font-variant-numeric: tabular-nums; color: var(--measure); }
+.measure-card .val div { font-size: 11.5px; color: var(--text-dim); }
+.measure-card .when { margin-left: auto; font-size: 11.5px; color: var(--text-dim); text-align: right; }
+
+section h2 { font-size: 13px; font-weight: 700; color: var(--text-dim); margin: 0 0 8px 4px; }
+.hist-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+.hist-head h2 { margin: 0; }
+.export-btn { background: var(--bg-elevated); border: 1.5px solid var(--border); border-radius: 10px; padding: 7px 12px; font-family: inherit; font-size: 12px; font-weight: 700; color: var(--text); cursor: pointer; }
+.export-sheet textarea { width: 100%; min-height: 160px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-family: 'SFMono-Regular', Menlo, monospace; font-size: 11.5px; padding: 10px; resize: vertical; }
+
+/* history list */
+.day-group { margin-bottom: 18px; }
+.day-group .day-label { font-size: 12.5px; color: var(--text-dim); margin: 0 0 6px 4px; font-weight: 600; }
+.entry { display: flex; align-items: center; gap: 12px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 14px; padding: 11px 14px; margin-bottom: 8px; box-shadow: var(--shadow); }
+.entry .icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+.entry .icon.milk { background: var(--milk-bg); }
+.entry .icon.panal { background: var(--diaper-bg); }
+.entry .icon.check { background: var(--check-bg); }
+.entry .icon.medida { background: var(--measure-bg); }
+.entry .info { flex: 1; min-width: 0; }
+.entry .info .title { font-size: 14px; font-weight: 600; }
+.entry .info .sub { font-size: 12px; color: var(--text-dim); margin-top: 1px; }
+.entry .time { font-size: 13px; font-weight: 700; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.entry .del { background: none; border: none; color: var(--text-dim); font-size: 18px; padding: 4px 2px 4px 8px; cursor: pointer; line-height: 1; }
+.empty { text-align: center; color: var(--text-dim); font-size: 14px; padding: 30px 10px; }
+.load-more { display: block; width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg-elevated); color: var(--text-dim); font-family: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; margin-top: 4px; }
+
+/* calendar */
+.cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cal-nav button { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; width: 34px; height: 34px; font-size: 16px; color: var(--text); cursor: pointer; }
+.cal-nav .month-label { font-size: 15px; font-weight: 700; text-transform: capitalize; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 14px; }
+.cal-dow { text-align: center; font-size: 10.5px; color: var(--text-dim); font-weight: 700; padding-bottom: 2px; }
+.cal-cell { aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-elevated); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; padding: 2px; }
+.cal-cell.empty { visibility: hidden; cursor: default; }
+.cal-cell.selected { border-color: var(--milk); border-width: 2px; }
+.cal-cell.today .daynum { color: var(--milk); }
+.cal-cell .daynum { font-size: 12px; font-weight: 700; }
+.cal-cell .ml { font-size: 9.5px; color: var(--milk); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cal-cell .depo { font-size: 9px; color: var(--diaper); font-variant-numeric: tabular-nums; }
+.cal-cell.no-data .daynum { color: var(--text-dim); }
+
+.day-detail { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow); }
+.day-detail .dd-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.day-detail .dd-head h3 { font-size: 15px; font-weight: 700; margin: 0; text-transform: capitalize; }
+.dd-stats { display: flex; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+.dd-stat b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.dd-stat div { font-size: 11px; color: var(--text-dim); }
+.dd-stat.milk b { color: var(--milk); }
+.dd-stat.diaper b { color: var(--diaper); }
+.dd-list .entry { margin-bottom: 6px; padding: 8px 12px; }
+
+/* stats view */
+.period-row { display: flex; gap: 8px; margin-bottom: 14px; }
+.period-row button { flex: 1; padding: 9px 6px; border-radius: 11px; border: 1.5px solid var(--border); background: var(--bg-elevated); color: var(--text-dim); font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.period-row button.active { border-color: var(--milk); color: var(--milk); background: var(--milk-bg); }
+.stat-list { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; margin-bottom: 14px; }
+.stat-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.stat-row:last-child { border-bottom: none; }
+.stat-row .k { font-size: 13.5px; font-weight: 600; }
+.stat-row .v { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stat-row .v small { font-size: 11.5px; font-weight: 600; color: var(--text-dim); }
+.stat-sub { font-size: 11px; color: var(--text-dim); padding: 0 16px 12px; margin-top: -8px; }
+
+/* bottom actions */
+nav.actions { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--bg) 65%, transparent); }
+.actions-inner { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.action-btn { border: none; border-radius: 15px; padding: 11px 4px; font-family: inherit; font-size: 11.5px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; color: #fff; box-shadow: 0 3px 10px rgba(0,0,0,0.15); transition: transform .08s ease; }
+.action-btn:active { transform: scale(0.96); }
+.action-btn .emoji { font-size: 17px; }
+.action-btn.milk { background: var(--milk); }
+.action-btn.panal { background: var(--diaper); }
+.action-btn.check { background: var(--check); }
+.action-btn.medida { background: var(--measure); }
+
+/* modal sheet */
+.overlay { position: fixed; inset: 0; background: rgba(20,18,14,0.45); display: flex; align-items: flex-end; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .18s ease; z-index: 50; }
+.overlay.open { opacity: 1; pointer-events: auto; }
+.sheet { background: var(--bg-elevated); width: 100%; max-width: 480px; border-radius: 22px 22px 0 0; padding: 18px 20px calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateY(16px); transition: transform .18s ease; max-height: 86vh; overflow-y: auto; }
+.overlay.open .sheet { transform: translateY(0); }
+.sheet h3 { margin: 0 0 16px; font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--text-dim); margin-bottom: 6px; }
+.field input[type="time"], .field input[type="number"], .field input[type="date"] { width: 100%; padding: 12px 14px; font-size: 16px; font-family: inherit; border: 1.5px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); }
+.field input:focus { outline: 2px solid currentColor; outline-offset: 1px; }
+.field-row { display: flex; gap: 10px; }
+.field-row .field { flex: 1; }
+.seg { display: flex; gap: 8px; }
+.seg button { flex: 1; padding: 12px 6px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg); color: var(--text); font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.seg button.sel { border-color: currentColor; background: currentColor; color: #fff; }
+.quick-ml { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.quick-ml button { padding: 7px 13px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--bg); color: var(--text-dim); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.clean-toggle { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 12px; }
+.clean-toggle span { font-size: 14px; font-weight: 600; }
+.switch { position: relative; width: 46px; height: 27px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 100%; height: 100%; position: absolute; margin: 0; cursor: pointer; }
+.switch .track { position: absolute; inset: 0; background: var(--border); border-radius: 20px; transition: background .15s; }
+.switch .thumb { position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+.switch input:checked + .track { background: var(--check); }
+.switch input:checked + .track + .thumb { transform: translateX(19px); }
+.sheet-actions { display: flex; gap: 10px; margin-top: 6px; }
+.btn { flex: 1; padding: 14px; border-radius: 14px; border: none; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.btn.cancel { background: var(--bg); color: var(--text-dim); border: 1.5px solid var(--border); }
+.btn.save { color: #fff; }
+.hint { font-size: 12px; color: var(--text-dim); margin-top: 8px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="title-row">
+      <h1>Registro del bebé</h1>
+      <span class="date" id="todayLabel"></span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-view="today" class="active">Hoy</button>
+      <button data-view="calendar">Calendario</button>
+      <button data-view="stats">Estadísticas</button>
+      <button data-view="history">Historial</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="view active" id="view-today">
+      <div class="metrics">
+        <div class="metric milk">
+          <div class="num" id="mlHoy">0 <small>ml</small></div>
+          <div class="label">Biberón hoy</div>
+        </div>
+        <div class="metric diaper">
+          <div class="num" id="deposHoy">0</div>
+          <div class="label" id="deposLabel">Deposiciones hoy</div>
+        </div>
+      </div>
+      <div class="since-row" id="sinceRow"></div>
+      <div class="measure-card" id="measureCard"></div>
+    </div>
+
+    <div class="view" id="view-calendar">
+      <div class="cal-nav">
+        <button id="calPrev">‹</button>
+        <span class="month-label" id="calMonthLabel"></span>
+        <button id="calNext">›</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="day-detail" id="dayDetail"></div>
+    </div>
+
+    <div class="view" id="view-stats">
+      <div class="period-row" id="periodRow">
+        <button data-period="7">7 días</button>
+        <button data-period="30">30 días</button>
+        <button data-period="all" class="active">Todo</button>
+      </div>
+      <h2>Biberón</h2>
+      <div class="stat-list" id="statsMilk"></div>
+      <h2>Intervalos entre tomas</h2>
+      <div class="stat-list" id="statsInterval"></div>
+      <h2>Pañales</h2>
+      <div class="stat-list" id="statsDiaper"></div>
+    </div>
+
+    <div class="view" id="view-history">
+      <section>
+        <div class="hist-head">
+          <h2>Historial completo</h2>
+          <button class="export-btn" id="exportBtn">⬇️ Exportar CSV</button>
+        </div>
+        <div id="history"></div>
+        <button class="load-more" id="loadMoreBtn" hidden>Ver más</button>
+      </section>
+    </div>
+  </main>
+
+  <nav class="actions">
+    <div class="actions-inner">
+      <button class="action-btn milk" onclick="openSheet('milk')"><span class="emoji">🍼</span>Biberón</button>
+      <button class="action-btn panal" onclick="openSheet('panal')"><span class="emoji">🧷</span>Pañal</button>
+      <button class="action-btn check" onclick="openSheet('check')"><span class="emoji">👀</span>Comprobar</button>
+      <button class="action-btn medida" onclick="openSheet('medida')"><span class="emoji">📏</span>Medida</button>
+    </div>
+  </nav>
+</div>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this) closeSheet()">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script>
+const STORAGE_KEY = 'baby-tracker-events-v2';
+const IMPORT_FLAG_KEY = 'baby-tracker-historical-import-v1';
+const HISTORICAL_DATA = /*__HISTORICAL_DATA__*/[{"id": "hd6d733094d35", "type": "medida", "time": "2026-09-11T00:40:00", "weightKg": 2.9, "note": "nacimiento (aprox)"}, {"id": "h1c80a3b1799d", "type": "panal", "time": "2026-09-12T13:00:00", "panalType": "pis"}, {"id": "hbdd606671ad1", "type": "biberon", "time": "2026-09-12T16:30:00", "ml": 10}, {"id": "h3eb146685257", "type": "biberon", "time": "2026-09-12T18:10:00", "ml": 10}, {"id": "h9f0f05379ff6", "type": "medida", "time": "2026-09-12T20:47:00", "weightKg": 2.79}, {"id": "h23b8392456de", "type": "biberon", "time": "2026-09-12T21:00:00", "ml": 15}, {"id": "h1a3dbc8960a9", "type": "panal", "time": "2026-09-13T00:30:00", "panalType": "pis"}, {"id": "hbd9cad3c2d6d", "type": "biberon", "time": "2026-09-13T00:30:00", "ml": 15}, {"id": "h8b9de465e150", "type": "biberon", "time": "2026-09-13T02:00:00", "ml": 15}, {"id": "h972a16419f82", "type": "biberon", "time": "2026-09-13T02:30:00", "ml": 20}, {"id": "h8226c031199", "type": "biberon", "time": "2026-09-13T05:20:00", "ml": 30}, {"id": "h17fc07a0ca6e", "type": "biberon", "time": "2026-09-13T07:00:00", "ml": 30}, {"id": "h3d112702878b", "type": "medida", "time": "2026-09-13T09:45:00", "weightKg": 2.82}, {"id": "h3b8f37f8a88b", "type": "biberon", "time": "2026-09-13T10:15:00", "ml": 30}, {"id": "h9a1d815ef6d1", "type": "panal", "time": "2026-09-13T10:15:00", "panalType": "pis"}, {"id": "h8fad06cb0fb3", "type": "biberon", "time": "2026-09-13T12:28:00", "ml": 30}, {"id": "hb74d32e70629", "type": "biberon", "time": "2026-09-13T15:40:00", "ml": 30}, {"id": "hb38aa65ed389", "type": "panal", "time": "2026-09-13T16:20:00", "panalType": "pis"}, {"id": "h6b658b8148f6", "type": "biberon", "time": "2026-09-13T18:15:00", "ml": 30}, {"id": "h72ff386ecbe0", "type": "biberon", "time": "2026-09-13T21:15:00", "ml": 35, "note": "cantidad/evento incierto en el registro original"}, {"id": "h473796da1dac", "type": "panal", "time": "2026-09-13T21:15:00", "panalType": "pis", "note": "cantidad/evento incierto en el registro original"}, {"id": "hde8acf36d58b", "type": "panal", "time": "2026-09-13T23:45:00", "panalType": "pis", "note": "cantidad/evento incierto en el registro original"}, {"id": "hc24101a9e71f", "type": "biberon", "time": "2026-09-14T03:10:00", "ml": 50}, {"id": "h28dfce4a2bbd", "type": "panal", "time": "2026-09-14T04:15:00", "panalType": "pis"}, {"id": "h6c30b2b9437a", "type": "biberon", "time": "2026-09-14T06:20:00", "ml": 40}, {"id": "h4722571aa876", "type": "biberon", "time": "2026-09-14T08:00:00", "ml": 35}, {"id": "h371e27cd8130", "type": "panal", "time": "2026-09-14T09:30:00", "panalType": "pis"}, {"id": "hc374f50bea63", "type": "biberon", "time": "2026-09-14T09:45:00", "ml": 35}, {"id": "h1a2a562b0f79", "type": "biberon", "time": "2026-09-14T12:45:00", "ml": 40}, {"id": "h614217be3111", "type": "biberon", "time": "2026-09-14T15:45:00", "ml": 44}, {"id": "h5be618c26797", "type": "panal", "time": "2026-09-14T16:00:00", "panalType": "caca"}, {"id": "h580dd8f56413", "type": "biberon", "time": "2026-09-14T16:45:00", "ml": 20}, {"id": "h43b79a8dca03", "type": "biberon", "time": "2026-09-14T17:45:00", "ml": 35}, {"id": "hb1fce9ff57f", "type": "panal", "time": "2026-09-14T19:50:00", "panalType": "caca"}, {"id": "h759cbacfb3d0", "type": "biberon", "time": "2026-09-14T20:10:00", "ml": 30}, {"id": "h1ff489463e85", "type": "biberon", "time": "2026-09-14T22:45:00", "ml": 40}, {"id": "hec1bf91e1d4c", "type": "panal", "time": "2026-09-14T23:20:00", "panalType": "pis"}, {"id": "h142c60e7a113", "type": "biberon", "time": "2026-09-15T00:15:00", "ml": 20}, {"id": "h4b0d8d5288f1", "type": "biberon", "time": "2026-09-15T01:05:00", "ml": 50}, {"id": "ha0eed453dd32", "type": "panal", "time": "2026-09-15T02:00:00", "panalType": "pis"}, {"id": "he2ac9e574f7a", "type": "biberon", "time": "2026-09-15T03:45:00", "ml": 40}, {"id": "h5c94dc98d2c1", "type": "biberon", "time": "2026-09-15T05:30:00", "ml": 30}, {"id": "h313993cd59bf", "type": "panal", "time": "2026-09-15T05:35:00", "panalType": "caca"}, {"id": "h11ceb45ed1f0", "type": "biberon", "time": "2026-09-15T05:40:00", "ml": 20}, {"id": "ha9480bbb2599", "type": "biberon", "time": "2026-09-15T09:15:00", "ml": 60, "note": "vómito registrado"}, {"id": "hc5e73a578a8e", "type": "panal", "time": "2026-09-15T10:00:00", "panalType": "caca"}, {"id": "hfc374a15544d", "type": "biberon", "time": "2026-09-15T10:45:00", "ml": 50}, {"id": "hdaf6146d3f31", "type": "panal", "time": "2026-09-15T12:45:00", "panalType": "caca"}, {"id": "hddd13b982ef8", "type": "biberon", "time": "2026-09-15T14:40:00", "ml": 60}, {"id": "h614f19db3ad0", "type": "biberon", "time": "2026-09-15T17:18:00", "ml": 50}, {"id": "h741247294739", "type": "panal", "time": "2026-09-15T17:50:00", "panalType": "pis"}, {"id": "hd588a2bc372f", "type": "biberon", "time": "2026-09-15T21:10:00", "ml": 55}, {"id": "h29a35d65a441", "type": "panal", "time": "2026-09-15T21:20:00", "panalType": "pis"}, {"id": "h5af35ec42e08", "type": "biberon", "time": "2026-09-15T22:55:00", "ml": 60}, {"id": "hab9035a240ae", "type": "panal", "time": "2026-09-16T03:25:00", "panalType": "pis"}, {"id": "hb3aa4458a885", "type": "biberon", "time": "2026-09-16T03:30:00", "ml": 60}, {"id": "haefcefc89849", "type": "biberon", "time": "2026-09-16T04:25:00", "ml": 30}, {"id": "h1247a5e5a5ab", "type": "biberon", "time": "2026-09-16T07:45:00", "ml": 60}, {"id": "ha28d9bf00273", "type": "biberon", "time": "2026-09-16T10:15:00", "ml": 60}, {"id": "h88bd2bcfbe01", "type": "panal", "time": "2026-09-16T11:00:00", "panalType": "pis"}, {"id": "h3eabbaa80dd4", "type": "panal", "time": "2026-09-16T14:50:00", "panalType": "caca"}, {"id": "h765629d4beef", "type": "biberon", "time": "2026-09-16T14:55:00", "ml": 60}, {"id": "h451b6123fdf7", "type": "biberon", "time": "2026-09-16T18:00:00", "ml": 60}, {"id": "hece6fd5166e6", "type": "panal", "time": "2026-09-16T18:35:00", "panalType": "pis"}, {"id": "hb02ba3d70628", "type": "biberon", "time": "2026-09-16T21:20:00", "ml": 60}, {"id": "h38388e944239", "type": "panal", "time": "2026-09-16T22:00:00", "panalType": "caca"}, {"id": "h5304af42e12f", "type": "biberon", "time": "2026-09-16T22:45:00", "ml": 50}, {"id": "hc4b0d7c524a5", "type": "panal", "time": "2026-09-17T03:10:00", "panalType": "pis"}, {"id": "he51c6a7ee39", "type": "biberon", "time": "2026-09-17T03:20:00", "ml": 30}, {"id": "hd2613aa2e4f9", "type": "biberon", "time": "2026-09-17T06:00:00", "ml": 60}, {"id": "hce170837b8a3", "type": "biberon", "time": "2026-09-17T09:20:00", "ml": 70}, {"id": "h66b250c187fc", "type": "panal", "time": "2026-09-17T09:20:00", "panalType": "pis"}, {"id": "h10f1448aaa9e", "type": "biberon", "time": "2026-09-17T11:25:00", "ml": 70}, {"id": "he9c33602f8ac", "type": "biberon", "time": "2026-09-17T14:25:00", "ml": 70}, {"id": "h9132f16287e4", "type": "panal", "time": "2026-09-17T14:35:00", "panalType": "caca"}, {"id": "hb7c9e059a0ee", "type": "biberon", "time": "2026-09-17T15:25:00", "ml": 30}, {"id": "h366e508ebad7", "type": "biberon", "time": "2026-09-17T18:22:00", "ml": 65}, {"id": "h7fcda7cad415", "type": "panal", "time": "2026-09-17T18:45:00", "panalType": "caca"}, {"id": "he27a654821d0", "type": "biberon", "time": "2026-09-17T20:15:00", "ml": 40}, {"id": "ha491ea1fca65", "type": "biberon", "time": "2026-09-17T21:18:00", "ml": 60}, {"id": "h2493757750a9", "type": "panal", "time": "2026-09-17T21:26:00", "panalType": "pis"}, {"id": "h23be43cf2fde", "type": "panal", "time": "2026-09-17T21:26:00", "panalType": "pis"}, {"id": "hbeb73f22faf8", "type": "panal", "time": "2026-09-17T23:30:00", "panalType": "pis"}, {"id": "h89fa8fb5d27b", "type": "biberon", "time": "2026-09-17T23:45:00", "ml": 70}, {"id": "hbf3c434308bc", "type": "panal", "time": "2026-09-18T00:05:00", "panalType": "caca"}, {"id": "h6dad95a76d79", "type": "biberon", "time": "2026-09-18T02:45:00", "ml": 60}, {"id": "h9562e5d7b875", "type": "panal", "time": "2026-09-18T03:00:00", "panalType": "pis"}, {"id": "h5cab663f1c97", "type": "biberon", "time": "2026-09-18T03:15:00", "ml": 30}, {"id": "hff50382567b8", "type": "biberon", "time": "2026-09-18T07:05:00", "ml": 75}, {"id": "h2369ff5e9ff0", "type": "panal", "time": "2026-09-18T07:25:00", "panalType": "ambos"}, {"id": "h7e57827050a8", "type": "panal", "time": "2026-09-18T08:30:00", "panalType": "pis"}, {"id": "hc17a1745d6d8", "type": "biberon", "time": "2026-09-18T08:46:00", "ml": 30}, {"id": "h793b20500494", "type": "medida", "time": "2026-09-18T09:00:00", "weightKg": 3.1, "heightCm": 52.5}, {"id": "hdc710c0fd195", "type": "biberon", "time": "2026-09-18T11:20:00", "ml": 40}, {"id": "h27201c11f735", "type": "panal", "time": "2026-09-18T12:20:00", "panalType": "pis"}, {"id": "h28f4a0a04dc4", "type": "biberon", "time": "2026-09-18T14:45:00", "ml": 82}, {"id": "hae34cac5b68c", "type": "biberon", "time": "2026-09-18T15:30:00", "ml": 40}, {"id": "h98ae6c12ace8", "type": "biberon", "time": "2026-09-18T18:40:00", "ml": 70}, {"id": "h628010435a10", "type": "panal", "time": "2026-09-18T18:55:00", "panalType": "ambos"}, {"id": "h988c61b1cd22", "type": "panal", "time": "2026-09-18T19:15:00", "panalType": "pis"}, {"id": "h77d2ff01cf99", "type": "biberon", "time": "2026-09-18T21:30:00", "ml": 65}, {"id": "h405c877409a9", "type": "panal", "time": "2026-09-18T22:15:00", "panalType": "caca"}, {"id": "h8da0f89897b9", "type": "biberon", "time": "2026-09-18T22:50:00", "ml": 20}, {"id": "hf143dc5c0eed", "type": "biberon", "time": "2026-09-18T23:44:00", "ml": 40}, {"id": "hae2702f06b90", "type": "panal", "time": "2026-09-18T23:55:00", "panalType": "caca"}, {"id": "h1d53b88139b9", "type": "biberon", "time": "2026-09-19T04:00:00", "ml": 80}, {"id": "he281ae849217", "type": "panal", "time": "2026-09-19T04:10:00", "panalType": "pis"}, {"id": "hc0398976e334", "type": "biberon", "time": "2026-09-19T06:30:00", "ml": 40}, {"id": "hc4c2444ea7c8", "type": "panal", "time": "2026-09-19T06:45:00", "panalType": "ambos"}, {"id": "h5715a4161293", "type": "biberon", "time": "2026-09-19T09:56:00", "ml": 76}, {"id": "h4b221c8eaee9", "type": "biberon", "time": "2026-09-19T10:51:00", "ml": 36}, {"id": "h287d6f4cc69a", "type": "panal", "time": "2026-09-19T11:40:00", "panalType": "caca"}, {"id": "hd474273ca3", "type": "biberon", "time": "2026-09-19T12:04:00", "ml": 50}, {"id": "hb8dbf42d47cc", "type": "biberon", "time": "2026-09-19T14:00:00", "ml": 60}, {"id": "hb83ce037e5ed", "type": "biberon", "time": "2026-09-19T17:45:00", "ml": 70}, {"id": "hf8cd436d76e2", "type": "biberon", "time": "2026-09-19T19:00:00", "ml": 30}, {"id": "hc30f8026695f", "type": "panal", "time": "2026-09-19T20:30:00", "panalType": "caca"}, {"id": "h81f72dbc2134", "type": "biberon", "time": "2026-09-19T21:00:00", "ml": 40}, {"id": "h1b3de9a1fa6f", "type": "biberon", "time": "2026-09-19T21:50:00", "ml": 90}, {"id": "ha013deda4e16", "type": "panal", "time": "2026-09-19T22:00:00", "panalType": "caca"}, {"id": "hd7774c66e0a8", "type": "biberon", "time": "2026-09-19T23:55:00", "ml": 50}, {"id": "h81f6a39231a7", "type": "panal", "time": "2026-09-19T23:55:00", "panalType": "caca"}, {"id": "h32eb9be578c7", "type": "panal", "time": "2026-09-20T03:45:00", "panalType": "ambos"}, {"id": "h5fb82720797d", "type": "biberon", "time": "2026-09-20T03:55:00", "ml": 90}, {"id": "h295bc333e861", "type": "biberon", "time": "2026-09-20T07:45:00", "ml": 100}, {"id": "hf4188a14be62", "type": "panal", "time": "2026-09-20T08:40:00", "panalType": "pis"}, {"id": "hec24c754108f", "type": "panal", "time": "2026-09-20T08:40:00", "panalType": "pis"}, {"id": "heb2287c5421e", "type": "biberon", "time": "2026-09-20T10:20:00", "ml": 40}, {"id": "h995400257ad1", "type": "biberon", "time": "2026-09-20T11:10:00", "ml": 90}, {"id": "h7d1552fbe43b", "type": "panal", "time": "2026-09-20T13:40:00", "panalType": "pis"}, {"id": "h1ca304fc6d82", "type": "biberon", "time": "2026-09-20T14:05:00", "ml": 85}, {"id": "h5cecedd96831", "type": "biberon", "time": "2026-09-20T15:15:00", "ml": 25}, {"id": "hfc3ee0f3eab0", "type": "biberon", "time": "2026-09-20T17:00:00", "ml": 90}, {"id": "hce88d4e80839", "type": "biberon", "time": "2026-09-20T20:13:00", "ml": 72}, {"id": "h3d4c4eb93eff", "type": "panal", "time": "2026-09-20T21:00:00", "panalType": "ambos"}, {"id": "h3da90ed42f1a", "type": "biberon", "time": "2026-09-20T21:43:00", "ml": 70}, {"id": "h913ee0c53cb8", "type": "panal", "time": "2026-09-21T02:20:00", "panalType": "pis"}, {"id": "h1429f26b4776", "type": "panal", "time": "2026-09-21T05:25:00", "panalType": "pis"}, {"id": "hbb5e15ed6269", "type": "biberon", "time": "2026-09-21T09:25:00", "ml": 90}, {"id": "hd0e67c69dee1", "type": "panal", "time": "2026-09-21T09:25:00", "panalType": "pis"}, {"id": "hfa5d11b7e948", "type": "panal", "time": "2026-09-21T09:26:00", "panalType": "pis"}, {"id": "h885fc2b6d2c5", "type": "biberon", "time": "2026-09-21T10:20:00", "ml": 30}, {"id": "h2031c40db9b4", "type": "panal", "time": "2026-09-21T10:40:00", "panalType": "caca"}, {"id": "ha8e520de435d", "type": "biberon", "time": "2026-09-21T12:30:00", "ml": 50}, {"id": "hf26479ac1b1e", "type": "biberon", "time": "2026-09-21T13:30:00", "ml": 65}, {"id": "h2a458cbfedb0", "type": "biberon", "time": "2026-09-21T14:43:00", "ml": 70}, {"id": "h871543dac043", "type": "biberon", "time": "2026-09-21T17:15:00", "ml": 50}, {"id": "h9b49df57c59a", "type": "panal", "time": "2026-09-21T17:28:00", "panalType": "pis"}, {"id": "hf6e06c52c49f", "type": "panal", "time": "2026-09-21T17:40:00", "panalType": "caca"}, {"id": "hedcd36386821", "type": "biberon", "time": "2026-09-21T18:05:00", "ml": 52}, {"id": "hc1598a0f4efb", "type": "biberon", "time": "2026-09-21T20:40:00", "ml": 90}, {"id": "hb09bbadcc32a", "type": "biberon", "time": "2026-09-21T22:35:00", "ml": 80}, {"id": "hb683337ea2df", "type": "biberon", "time": "2026-09-22T02:40:00", "ml": 87}, {"id": "h66244fcca39a", "type": "panal", "time": "2026-09-22T02:40:00", "panalType": "pis"}, {"id": "habf3fec21bbe", "type": "biberon", "time": "2026-09-22T06:40:00", "ml": 90}, {"id": "h5f98a65e688e", "type": "panal", "time": "2026-09-22T06:40:00", "panalType": "pis"}, {"id": "he64d702753a1", "type": "biberon", "time": "2026-09-22T10:00:00", "ml": 95}, {"id": "h7394847fd9b4", "type": "panal", "time": "2026-09-22T13:00:00", "panalType": "pis"}, {"id": "h3f761efa2197", "type": "biberon", "time": "2026-09-22T15:00:00", "ml": 70}, {"id": "h10643985c3cf", "type": "panal", "time": "2026-09-22T17:50:00", "panalType": "pis"}, {"id": "h562568cc69b", "type": "biberon", "time": "2026-09-22T18:15:00", "ml": 70}, {"id": "h8dcd969b6662", "type": "biberon", "time": "2026-09-22T20:30:00", "ml": 90, "note": "vómito registrado"}, {"id": "h96a43ae8cc93", "type": "biberon", "time": "2026-09-22T23:40:00", "ml": 75}, {"id": "h1d738602ab6", "type": "biberon", "time": "2026-09-23T03:30:00", "ml": 90}, {"id": "hb535122c9a56", "type": "panal", "time": "2026-09-23T05:30:00", "panalType": "ambos"}, {"id": "hf12a18ff6b6", "type": "biberon", "time": "2026-09-23T05:40:00", "ml": 30}, {"id": "h11413a9bedd4", "type": "biberon", "time": "2026-09-23T07:00:00", "ml": 90}, {"id": "h80ae7c99b26", "type": "panal", "time": "2026-09-23T07:00:00", "panalType": "caca"}, {"id": "h5496dc1110c1", "type": "biberon", "time": "2026-09-23T09:50:00", "ml": 65}, {"id": "h839f1223b513", "type": "panal", "time": "2026-09-23T10:00:00", "panalType": "pis"}, {"id": "h474a3ceddf2d", "type": "panal", "time": "2026-09-23T10:00:00", "panalType": "pis"}, {"id": "h7c44ab4220a7", "type": "biberon", "time": "2026-09-23T11:50:00", "ml": 80}, {"id": "h8a0b36d8393a", "type": "biberon", "time": "2026-09-23T15:10:00", "ml": 80}, {"id": "hb92d21df306f", "type": "biberon", "time": "2026-09-23T16:40:00", "ml": 82}, {"id": "he1e3ef7ddc76", "type": "panal", "time": "2026-09-23T19:30:00", "panalType": "pis"}, {"id": "h9382922fe15a", "type": "biberon", "time": "2026-09-23T20:00:00", "ml": 90}, {"id": "h3e357900f7f9", "type": "panal", "time": "2026-09-23T20:50:00", "panalType": "caca"}, {"id": "h7914c8dcd19f", "type": "biberon", "time": "2026-09-23T21:10:00", "ml": 30}, {"id": "h6835ceb81f9d", "type": "biberon", "time": "2026-09-23T21:45:00", "ml": 60}, {"id": "h182530beb45f", "type": "biberon", "time": "2026-09-24T03:10:00", "ml": 80}, {"id": "ha8b318d0752b", "type": "panal", "time": "2026-09-24T03:10:00", "panalType": "pis"}, {"id": "h5ab36e595ed3", "type": "biberon", "time": "2026-09-24T04:45:00", "ml": 50}, {"id": "h693d6c6fa611", "type": "panal", "time": "2026-09-24T04:45:00", "panalType": "pis"}, {"id": "hdd24778eedb3", "type": "biberon", "time": "2026-09-24T06:00:00", "ml": 50}, {"id": "hddebaa4b71a", "type": "biberon", "time": "2026-09-24T09:00:00", "ml": 83}, {"id": "ha748ac619e63", "type": "panal", "time": "2026-09-24T09:15:00", "panalType": "caca"}, {"id": "ha56cfbf24050", "type": "panal", "time": "2026-09-24T09:15:00", "panalType": "caca"}, {"id": "hf841931e9ee", "type": "biberon", "time": "2026-09-24T13:00:00", "ml": 120}, {"id": "hba6c6712303a", "type": "panal", "time": "2026-09-24T13:50:00", "panalType": "pis"}, {"id": "hccf356dc8907", "type": "biberon", "time": "2026-09-24T14:00:00", "ml": 20}, {"id": "h1bf9dc96925e", "type": "biberon", "time": "2026-09-24T14:45:00", "ml": 40}, {"id": "h310c3fa7f104", "type": "panal", "time": "2026-09-24T17:00:00", "panalType": "pis"}, {"id": "h894a30b187ef", "type": "biberon", "time": "2026-09-24T17:35:00", "ml": 65}, {"id": "h23e272d8567d", "type": "panal", "time": "2026-09-24T19:30:00", "panalType": "pis"}, {"id": "h2ef96c006f61", "type": "biberon", "time": "2026-09-24T20:00:00", "ml": 120}, {"id": "h766e474ebc19", "type": "biberon", "time": "2026-09-24T21:15:00", "ml": 75}, {"id": "h134cec5b227c", "type": "panal", "time": "2026-09-24T22:30:00", "panalType": "pis"}, {"id": "hdfde3ff350bf", "type": "biberon", "time": "2026-09-24T22:50:00", "ml": 15}, {"id": "hceda71710434", "type": "biberon", "time": "2026-09-25T00:15:00", "ml": 55}, {"id": "hdb20dc815fe7", "type": "biberon", "time": "2026-09-25T04:00:00", "ml": 70}, {"id": "h19108ce21ea3", "type": "biberon", "time": "2026-09-25T06:00:00", "ml": 60}, {"id": "h1d48ab61a7b1", "type": "medida", "time": "2026-09-25T09:00:00", "weightKg": 3.5}, {"id": "ha6f20cf35b58", "type": "biberon", "time": "2026-09-25T09:20:00", "ml": 100}, {"id": "h8a63ffd0f9d5", "type": "panal", "time": "2026-09-25T09:35:00", "panalType": "pis"}, {"id": "h3c7d605e770", "type": "biberon", "time": "2026-09-25T10:00:00", "ml": 20}, {"id": "h17e0f8102383", "type": "biberon", "time": "2026-09-25T11:50:00", "ml": 65}, {"id": "hc0e9ed2662e9", "type": "panal", "time": "2026-09-25T11:50:00", "panalType": "pis"}, {"id": "h3c83d9441fa5", "type": "panal", "time": "2026-09-25T12:27:00", "panalType": "pis"}, {"id": "h680a2a935d62", "type": "biberon", "time": "2026-09-25T14:00:00", "ml": 80}, {"id": "h7b3a7c52fa17", "type": "panal", "time": "2026-09-25T14:30:00", "panalType": "pis"}, {"id": "hdd5936b82481", "type": "biberon", "time": "2026-09-25T16:35:00", "ml": 70}, {"id": "he70666aa9385", "type": "biberon", "time": "2026-09-25T18:00:00", "ml": 65}, {"id": "h2a250f02bad0", "type": "biberon", "time": "2026-09-25T19:16:00", "ml": 50}, {"id": "h8d610461e3", "type": "panal", "time": "2026-09-25T20:00:00", "panalType": "pis"}, {"id": "h63f2fc3d3348", "type": "panal", "time": "2026-09-25T21:15:00", "panalType": "pis"}, {"id": "hed3043e458fc", "type": "biberon", "time": "2026-09-25T21:20:00", "ml": 60}, {"id": "hc8fec8b8d9c6", "type": "biberon", "time": "2026-09-25T23:00:00", "ml": 60}, {"id": "h4906747b6dba", "type": "panal", "time": "2026-09-25T23:10:00", "panalType": "pis"}, {"id": "hb2536c4a37ea", "type": "biberon", "time": "2026-09-26T02:45:00", "ml": 100}, {"id": "hbb02f512c4c3", "type": "panal", "time": "2026-09-26T02:50:00", "panalType": "ambos"}, {"id": "hc88afed4057d", "type": "panal", "time": "2026-09-26T05:00:00", "panalType": "pis"}, {"id": "ha9708e46d534", "type": "biberon", "time": "2026-09-26T05:00:00", "ml": 60}, {"id": "h7c96b7e99aca", "type": "biberon", "time": "2026-09-26T07:00:00", "ml": 90}, {"id": "h309d27a0c3d7", "type": "panal", "time": "2026-09-26T07:10:00", "panalType": "ambos"}, {"id": "h37bb4bf50b52", "type": "panal", "time": "2026-09-26T09:00:00", "panalType": "pis"}, {"id": "hef8f7fd5646", "type": "biberon", "time": "2026-09-26T09:55:00", "ml": 80}, {"id": "hbc59944528c0", "type": "panal", "time": "2026-09-26T09:57:00", "panalType": "pis"}, {"id": "hf9a8acd4e10", "type": "biberon", "time": "2026-09-26T12:25:00", "ml": 100}, {"id": "h5048bf7b539b", "type": "panal", "time": "2026-09-26T12:31:00", "panalType": "pis"}, {"id": "hcd60ea2622b", "type": "panal", "time": "2026-09-26T13:30:00", "panalType": "pis"}, {"id": "h7a0e958ca9ba", "type": "biberon", "time": "2026-09-26T14:50:00", "ml": 80}, {"id": "heb5c80bacd64", "type": "panal", "time": "2026-09-26T15:30:00", "panalType": "pis"}, {"id": "h87f7da4bd9ca", "type": "panal", "time": "2026-09-26T16:15:00", "panalType": "ambos"}, {"id": "he8f284d82e5", "type": "biberon", "time": "2026-09-26T16:51:00", "ml": 70}, {"id": "h8201f5f59b22", "type": "biberon", "time": "2026-09-26T20:00:00", "ml": 80}, {"id": "hd9f114822f53", "type": "panal", "time": "2026-09-26T21:00:00", "panalType": "pis"}, {"id": "h118a2f923996", "type": "biberon", "time": "2026-09-26T21:20:00", "ml": 80}, {"id": "h116598543881", "type": "biberon", "time": "2026-09-27T03:00:00", "ml": 75}, {"id": "hdca0acdabacc", "type": "panal", "time": "2026-09-27T03:00:00", "panalType": "pis"}, {"id": "h675d3c365296", "type": "biberon", "time": "2026-09-27T05:00:00", "ml": 65}, {"id": "hf10c1eb0e38a", "type": "panal", "time": "2026-09-27T05:00:00", "panalType": "pis"}, {"id": "h91d6e3e9de99", "type": "biberon", "time": "2026-09-27T08:00:00", "ml": 80}, {"id": "h94343f07f814", "type": "panal", "time": "2026-09-27T08:00:00", "panalType": "pis"}, {"id": "ha2c98326856", "type": "biberon", "time": "2026-09-27T10:15:00", "ml": 75}, {"id": "h14fc9e8fc965", "type": "panal", "time": "2026-09-27T10:15:00", "panalType": "pis"}, {"id": "ha8496b5252e3", "type": "biberon", "time": "2026-09-27T12:00:00", "ml": 60}, {"id": "h90b2956b8c0c", "type": "biberon", "time": "2026-09-27T13:00:00", "ml": 60}, {"id": "h50fd85d51695", "type": "panal", "time": "2026-09-27T13:00:00", "panalType": "pis"}, {"id": "h42c1ef48e8d5", "type": "biberon", "time": "2026-09-27T15:53:00", "ml": 90}, {"id": "hab73344a54b8", "type": "biberon", "time": "2026-09-27T17:20:00", "ml": 60}, {"id": "h506eb758588d", "type": "panal", "time": "2026-09-27T17:20:00", "panalType": "pis"}, {"id": "h43ff3d1a85dd", "type": "panal", "time": "2026-09-27T18:01:00", "panalType": "pis"}, {"id": "h2181655238a6", "type": "biberon", "time": "2026-09-27T20:15:00", "ml": 110}, {"id": "ha53fabf3e3fc", "type": "panal", "time": "2026-09-27T20:15:00", "panalType": "ambos"}, {"id": "h750c4ccc9bc2", "type": "biberon", "time": "2026-09-27T22:15:00", "ml": 90}, {"id": "hedd450f0fd0a", "type": "panal", "time": "2026-09-27T22:15:00", "panalType": "pis"}, {"id": "hef8cc07a30f2", "type": "biberon", "time": "2026-09-27T23:59:00", "ml": 65}, {"id": "h26212922f83", "type": "biberon", "time": "2026-09-28T02:40:00", "ml": 60}, {"id": "h9f0475523327", "type": "panal", "time": "2026-09-28T02:40:00", "panalType": "pis"}, {"id": "h9020ff9ab5c2", "type": "panal", "time": "2026-09-28T05:00:00", "panalType": "pis"}, {"id": "h1998ff002d4d", "type": "biberon", "time": "2026-09-28T05:00:00", "ml": 45}, {"id": "h89a212c136e0", "type": "panal", "time": "2026-09-28T07:00:00", "panalType": "pis"}, {"id": "h8181369147eb", "type": "biberon", "time": "2026-09-28T09:44:00", "ml": 70}, {"id": "h21e843e42caf", "type": "panal", "time": "2026-09-28T09:50:00", "panalType": "caca"}, {"id": "h5958eeea163e", "type": "panal", "time": "2026-09-28T10:30:00", "panalType": "caca"}, {"id": "h119ce1805081", "type": "biberon", "time": "2026-09-28T10:45:00", "ml": 80}, {"id": "h3e89e117dac3", "type": "biberon", "time": "2026-09-28T13:29:00", "ml": 90}, {"id": "h48f45e9953d2", "type": "panal", "time": "2026-09-28T13:29:00", "panalType": "pis"}, {"id": "h702c286218b8", "type": "biberon", "time": "2026-09-28T16:15:00", "ml": 85}, {"id": "h8b10d5704f32", "type": "biberon", "time": "2026-09-28T18:20:00", "ml": 100}, {"id": "h4d71b41b3143", "type": "panal", "time": "2026-09-28T18:20:00", "panalType": "pis"}, {"id": "hfbdd9c96e9ec", "type": "biberon", "time": "2026-09-28T21:15:00", "ml": 105}, {"id": "hce9efcbb4e59", "type": "biberon", "time": "2026-09-28T22:00:00", "ml": 60}, {"id": "h8768a76afde6", "type": "panal", "time": "2026-09-28T22:30:00", "panalType": "pis"}, {"id": "haaf90200b1f0", "type": "biberon", "time": "2026-09-28T22:57:00", "ml": 40}, {"id": "h8dfad12dbc9a", "type": "panal", "time": "2026-09-29T03:00:00", "panalType": "pis"}, {"id": "hee874ca415ea", "type": "biberon", "time": "2026-09-29T03:11:00", "ml": 60}, {"id": "h1a84a9d3d7c7", "type": "biberon", "time": "2026-09-29T06:00:00", "ml": 100}, {"id": "he0ccf05db76e", "type": "panal", "time": "2026-09-29T06:00:00", "panalType": "ambos"}, {"id": "h43b42260e70f", "type": "biberon", "time": "2026-09-29T09:40:00", "ml": 100}, {"id": "he3c41d8cbbac", "type": "panal", "time": "2026-09-29T10:41:00", "panalType": "pis"}, {"id": "hbe0f1b66b5a9", "type": "biberon", "time": "2026-09-29T13:38:00", "ml": 115}, {"id": "h27cb8da01097", "type": "panal", "time": "2026-09-29T14:05:00", "panalType": "pis"}, {"id": "h482145b89cd9", "type": "biberon", "time": "2026-09-29T15:00:00", "ml": 80}, {"id": "h35eb9ad620ab", "type": "panal", "time": "2026-09-29T17:05:00", "panalType": "caca"}, {"id": "h57c7b7b56ea7", "type": "biberon", "time": "2026-09-29T18:30:00", "ml": 120}, {"id": "hafff341ef40b", "type": "panal", "time": "2026-09-29T20:00:00", "panalType": "pis"}, {"id": "hda58a25d6b29", "type": "biberon", "time": "2026-09-29T20:40:00", "ml": 45}, {"id": "h8162439472e6", "type": "panal", "time": "2026-09-29T21:25:00", "panalType": "pis"}, {"id": "h40497d106c60", "type": "biberon", "time": "2026-09-29T22:20:00", "ml": 45}, {"id": "he87de7c421c7", "type": "panal", "time": "2026-09-30T02:20:00", "panalType": "pis"}, {"id": "hd01d89a40c0", "type": "biberon", "time": "2026-09-30T02:40:00", "ml": 90}, {"id": "ha26017a0df49", "type": "biberon", "time": "2026-09-30T05:50:00", "ml": 90}, {"id": "hd4506c6f7633", "type": "panal", "time": "2026-09-30T05:50:00", "panalType": "ambos"}, {"id": "hb4946d483f3", "type": "biberon", "time": "2026-09-30T08:00:00", "ml": 80}, {"id": "h556300e85ece", "type": "panal", "time": "2026-09-30T09:30:00", "panalType": "pis"}, {"id": "h217dc56811cd", "type": "biberon", "time": "2026-09-30T10:45:00", "ml": 90}, {"id": "hfad4a319dcb4", "type": "panal", "time": "2026-09-30T11:00:00", "panalType": "pis"}, {"id": "h295d430f801d", "type": "biberon", "time": "2026-09-30T11:30:00", "ml": 25}, {"id": "h711cbdc14f1f", "type": "panal", "time": "2026-09-30T11:30:00", "panalType": "pis"}, {"id": "hb4a68d3aed99", "type": "biberon", "time": "2026-09-30T15:00:00", "ml": 75}, {"id": "h8f976d7ce3c9", "type": "panal", "time": "2026-09-30T18:00:00", "panalType": "pis"}, {"id": "h1ca30279b6a6", "type": "biberon", "time": "2026-09-30T19:00:00", "ml": 100}, {"id": "hf1ee13432e61", "type": "biberon", "time": "2026-09-30T21:00:00", "ml": 70}, {"id": "hb0e6e21342b0", "type": "biberon", "time": "2026-09-30T22:45:00", "ml": 70}, {"id": "h2628e767dcea", "type": "panal", "time": "2026-09-30T22:50:00", "panalType": "pis"}, {"id": "h9398babce3b", "type": "biberon", "time": "2026-10-01T01:15:00", "ml": 55}, {"id": "h5e84d5a804eb", "type": "panal", "time": "2026-10-01T01:15:00", "panalType": "pis"}, {"id": "h8d72951f58d0", "type": "panal", "time": "2026-10-01T01:15:00", "panalType": "pis"}, {"id": "h6e0625e97977", "type": "biberon", "time": "2026-10-01T03:00:00", "ml": 60}, {"id": "hab520a04502", "type": "biberon", "time": "2026-10-01T05:40:00", "ml": 80}, {"id": "h5d594eea04e7", "type": "panal", "time": "2026-10-01T05:40:00", "panalType": "pis"}, {"id": "heedee623a689", "type": "biberon", "time": "2026-10-01T07:40:00", "ml": 80}, {"id": "hf8e1cbceabde", "type": "panal", "time": "2026-10-01T07:40:00", "panalType": "pis"}, {"id": "ha36dc570131", "type": "biberon", "time": "2026-10-01T09:40:00", "ml": 55}, {"id": "h5b99e61fecc0", "type": "panal", "time": "2026-10-01T11:00:00", "panalType": "pis"}, {"id": "hae9b35c7936c", "type": "biberon", "time": "2026-10-01T11:20:00", "ml": 100}, {"id": "haabc3fe12e47", "type": "panal", "time": "2026-10-01T11:50:00", "panalType": "ambos"}, {"id": "h5a8a1a50aec3", "type": "biberon", "time": "2026-10-01T12:15:00", "ml": 40}, {"id": "h8f54c7b5b2bc", "type": "biberon", "time": "2026-10-01T14:45:00", "ml": 95}, {"id": "hdfede256a6dc", "type": "panal", "time": "2026-10-01T17:55:00", "panalType": "pis"}, {"id": "hf94d6808593f", "type": "biberon", "time": "2026-10-01T18:00:00", "ml": 130}, {"id": "hbfdd9ee3ac2a", "type": "panal", "time": "2026-10-01T18:00:00", "panalType": "pis"}, {"id": "hecfe2790cebd", "type": "panal", "time": "2026-10-01T18:05:00", "panalType": "pis"}, {"id": "h3c9aee0caeb5", "type": "biberon", "time": "2026-10-01T21:40:00", "ml": 110}, {"id": "h2999dd56cc94", "type": "panal", "time": "2026-10-01T22:00:00", "panalType": "ambos"}, {"id": "hccc5f9e8a369", "type": "biberon", "time": "2026-10-01T23:17:00", "ml": 64}, {"id": "h2d53cf8ebc5a", "type": "panal", "time": "2026-10-01T23:20:00", "panalType": "pis"}, {"id": "h698ce1a47e10", "type": "biberon", "time": "2026-10-02T01:50:00", "ml": 80}, {"id": "h2dea0658663a", "type": "panal", "time": "2026-10-02T01:50:00", "panalType": "pis"}, {"id": "hecabbc8f7d29", "type": "panal", "time": "2026-10-02T03:50:00", "panalType": "pis"}, {"id": "hc84a550a1b46", "type": "biberon", "time": "2026-10-02T04:04:00", "ml": 50}, {"id": "h6966ee49f329", "type": "biberon", "time": "2026-10-02T04:25:00", "ml": 25}, {"id": "hab7fcd5f4822", "type": "panal", "time": "2026-10-02T06:25:00", "panalType": "pis"}, {"id": "hbc2cdd334cc7", "type": "biberon", "time": "2026-10-02T06:45:00", "ml": 50}, {"id": "h3f87cf8d446a", "type": "biberon", "time": "2026-10-02T09:15:00", "ml": 80}, {"id": "h28c1444d610b", "type": "panal", "time": "2026-10-02T09:23:00", "panalType": "pis"}, {"id": "hb386c991603f", "type": "biberon", "time": "2026-10-02T12:40:00", "ml": 80}, {"id": "h9e9df465290", "type": "biberon", "time": "2026-10-02T13:20:00", "ml": 45}, {"id": "h61ee1bac27a7", "type": "panal", "time": "2026-10-02T14:50:00", "panalType": "pis"}, {"id": "h787fdbccc477", "type": "biberon", "time": "2026-10-02T15:00:00", "ml": 80}, {"id": "h331738f16a81", "type": "biberon", "time": "2026-10-02T16:00:00", "ml": 50}, {"id": "heb1fd10bd1d0", "type": "panal", "time": "2026-10-02T17:30:00", "panalType": "caca"}, {"id": "h598375d66ed4", "type": "biberon", "time": "2026-10-02T17:50:00", "ml": 100}, {"id": "hd20e4e20fd1a", "type": "biberon", "time": "2026-10-02T19:50:00", "ml": 75}, {"id": "hdf0fcb9bc326", "type": "panal", "time": "2026-10-02T21:45:00", "panalType": "caca"}, {"id": "h39113a43b2ba", "type": "panal", "time": "2026-10-02T22:50:00", "panalType": "pis"}, {"id": "ha8f7060edf5b", "type": "biberon", "time": "2026-10-02T23:00:00", "ml": 60}, {"id": "h66013170f437", "type": "biberon", "time": "2026-10-03T02:40:00", "ml": 85}, {"id": "h47525408f9ac", "type": "panal", "time": "2026-10-03T02:40:00", "panalType": "ambos"}, {"id": "h11c5dd463c09", "type": "biberon", "time": "2026-10-03T05:45:00", "ml": 65}, {"id": "hc5f8f7860b50", "type": "panal", "time": "2026-10-03T05:45:00", "panalType": "pis"}, {"id": "h59e44774bc58", "type": "biberon", "time": "2026-10-03T07:45:00", "ml": 65}, {"id": "h8268a43825b5", "type": "panal", "time": "2026-10-03T09:28:00", "panalType": "pis"}, {"id": "hadf46651529e", "type": "biberon", "time": "2026-10-03T10:00:00", "ml": 100}, {"id": "hd7fafb2ca025", "type": "panal", "time": "2026-10-03T12:00:00", "panalType": "pis"}, {"id": "h54c689456f27", "type": "biberon", "time": "2026-10-03T13:30:00", "ml": 105}, {"id": "h710f071d879", "type": "panal", "time": "2026-10-03T13:30:00", "panalType": "ambos"}, {"id": "he0851d870966", "type": "biberon", "time": "2026-10-03T16:15:00", "ml": 110}, {"id": "h42def86c2ca2", "type": "panal", "time": "2026-10-03T17:30:00", "panalType": "pis"}, {"id": "h94a12db69edb", "type": "panal", "time": "2026-10-03T18:00:00", "panalType": "pis"}, {"id": "hfbc9f668a617", "type": "panal", "time": "2026-10-03T19:45:00", "panalType": "pis"}, {"id": "h9cb43f59a85", "type": "biberon", "time": "2026-10-03T21:40:00", "ml": 120}, {"id": "h98b81bc044fc", "type": "biberon", "time": "2026-10-03T22:30:00", "ml": 25}, {"id": "h587e6f3f920c", "type": "panal", "time": "2026-10-04T01:40:00", "panalType": "pis"}, {"id": "hc953ba81edd9", "type": "biberon", "time": "2026-10-04T01:50:00", "ml": 85}, {"id": "h6fb7504d281f", "type": "biberon", "time": "2026-10-04T05:05:00", "ml": 90}, {"id": "hfbf69b3080d5", "type": "panal", "time": "2026-10-04T06:40:00", "panalType": "caca"}, {"id": "h1d9a82ec9f2d", "type": "biberon", "time": "2026-10-04T07:30:00", "ml": 90}, {"id": "he645629c2ae3", "type": "biberon", "time": "2026-10-04T10:20:00", "ml": 100}, {"id": "h30a9939b462d", "type": "panal", "time": "2026-10-04T11:00:00", "panalType": "pis"}, {"id": "hb5c41357e8c", "type": "biberon", "time": "2026-10-04T13:15:00", "ml": 120}, {"id": "h6fa1b572f3d0", "type": "panal", "time": "2026-10-04T14:50:00", "panalType": "pis"}, {"id": "h8519006ed6e3", "type": "biberon", "time": "2026-10-04T15:00:00", "ml": 100}, {"id": "hce77ecf27e76", "type": "biberon", "time": "2026-10-04T18:00:00", "ml": 100}, {"id": "hafd589d7fd6c", "type": "panal", "time": "2026-10-04T18:30:00", "panalType": "pis"}, {"id": "hf0b5b82c9074", "type": "biberon", "time": "2026-10-04T21:15:00", "ml": 110}, {"id": "hbcaebdf070aa", "type": "panal", "time": "2026-10-04T21:26:00", "panalType": "pis"}, {"id": "h3270abae4f43", "type": "panal", "time": "2026-10-04T21:26:00", "panalType": "pis"}, {"id": "h6e695d3d9e56", "type": "biberon", "time": "2026-10-04T23:38:00", "ml": 75}, {"id": "hf2e911e9cdaa", "type": "biberon", "time": "2026-10-05T04:30:00", "ml": 110}, {"id": "hebb7aa0b7b14", "type": "panal", "time": "2026-10-05T04:30:00", "panalType": "ambos"}, {"id": "h9f875487fd4f", "type": "biberon", "time": "2026-10-05T07:30:00", "ml": 95}, {"id": "ha9d3505cc686", "type": "panal", "time": "2026-10-05T08:55:00", "panalType": "pis"}, {"id": "h1fe7d9178793", "type": "biberon", "time": "2026-10-05T09:35:00", "ml": 90}, {"id": "he669b841d0a0", "type": "biberon", "time": "2026-10-05T11:45:00", "ml": 135}, {"id": "h81d24ce1eb90", "type": "panal", "time": "2026-10-05T12:00:00", "panalType": "pis"}, {"id": "haab94f2d4796", "type": "panal", "time": "2026-10-05T13:33:00", "panalType": "pis"}, {"id": "h5380688c7015", "type": "biberon", "time": "2026-10-05T13:45:00", "ml": 90}, {"id": "hb27c6703b636", "type": "biberon", "time": "2026-10-05T15:30:00", "ml": 80}, {"id": "h8ded4bb00f20", "type": "panal", "time": "2026-10-05T17:45:00", "panalType": "pis"}, {"id": "h311c2095eef6", "type": "biberon", "time": "2026-10-05T18:00:00", "ml": 90}, {"id": "haa386ba25efe", "type": "panal", "time": "2026-10-05T18:45:00", "panalType": "pis"}, {"id": "h610ff0bbac67", "type": "biberon", "time": "2026-10-05T20:45:00", "ml": 80}, {"id": "hbf85ad64b56c", "type": "panal", "time": "2026-10-05T20:50:00", "panalType": "caca"}, {"id": "h2c8de71e43a6", "type": "biberon", "time": "2026-10-05T21:24:00", "ml": 80}, {"id": "h91b09d9262af", "type": "biberon", "time": "2026-10-06T01:20:00", "ml": 90}, {"id": "h67f44d0b0d1a", "type": "panal", "time": "2026-10-06T01:20:00", "panalType": "pis"}, {"id": "hd56f8c459ce2", "type": "biberon", "time": "2026-10-06T05:20:00", "ml": 90}, {"id": "h4dca001a9a8b", "type": "panal", "time": "2026-10-06T06:20:00", "panalType": "pis"}, {"id": "h35ce49732d6c", "type": "biberon", "time": "2026-10-06T06:35:00", "ml": 25}, {"id": "hc9276e0d2648", "type": "biberon", "time": "2026-10-06T09:00:00", "ml": 55}, {"id": "h9b4e9479e1e6", "type": "panal", "time": "2026-10-06T09:40:00", "panalType": "pis"}, {"id": "h527ea79ac9aa", "type": "biberon", "time": "2026-10-06T12:35:00", "ml": 100}, {"id": "h711877097749", "type": "biberon", "time": "2026-10-06T14:00:00", "ml": 50}, {"id": "hacf571316269", "type": "panal", "time": "2026-10-06T14:30:00", "panalType": "pis"}, {"id": "h82dc36b5229a", "type": "biberon", "time": "2026-10-06T16:10:00", "ml": 110}, {"id": "hcb327922bac2", "type": "panal", "time": "2026-10-06T19:00:00", "panalType": "pis"}, {"id": "hf5b7e6b3c944", "type": "biberon", "time": "2026-10-06T19:10:00", "ml": 90}, {"id": "hbc67cbc84759", "type": "biberon", "time": "2026-10-06T19:30:00", "ml": 40}, {"id": "ha8aa2b70e525", "type": "biberon", "time": "2026-10-06T21:15:00", "ml": 60}, {"id": "h48a615b52908", "type": "panal", "time": "2026-10-06T22:25:00", "panalType": "caca"}, {"id": "ha9f283f4a9a9", "type": "biberon", "time": "2026-10-06T22:40:00", "ml": 110}, {"id": "h9e87a2086977", "type": "biberon", "time": "2026-10-07T03:00:00", "ml": 95}, {"id": "h17e855cee5db", "type": "panal", "time": "2026-10-07T03:00:00", "panalType": "pis"}, {"id": "hf3b6d1843324", "type": "biberon", "time": "2026-10-07T08:00:00", "ml": 100}, {"id": "h3c20c04a96c4", "type": "panal", "time": "2026-10-07T08:00:00", "panalType": "pis"}, {"id": "h4f77ac3c5640", "type": "biberon", "time": "2026-10-07T10:00:00", "ml": 80}, {"id": "hce7a39820cff", "type": "panal", "time": "2026-10-07T11:15:00", "panalType": "pis"}, {"id": "h25b832fa2de8", "type": "panal", "time": "2026-10-07T11:15:00", "panalType": "pis"}, {"id": "hbd40640be0f", "type": "biberon", "time": "2026-10-07T13:15:00", "ml": 100}, {"id": "hfbe33eae0032", "type": "panal", "time": "2026-10-07T14:15:00", "panalType": "pis"}, {"id": "h9c7c79a28903", "type": "biberon", "time": "2026-10-07T14:35:00", "ml": 50}, {"id": "hc4bbd98868dd", "type": "biberon", "time": "2026-10-07T14:59:00", "ml": 60}, {"id": "h749612a4def0", "type": "panal", "time": "2026-10-07T18:30:00", "panalType": "pis"}, {"id": "he2d96a18ce4c", "type": "biberon", "time": "2026-10-07T19:00:00", "ml": 100}, {"id": "h935fa1384ddc", "type": "biberon", "time": "2026-10-07T20:12:00", "ml": 75}, {"id": "hb7e531c681ec", "type": "panal", "time": "2026-10-07T21:15:00", "panalType": "pis"}, {"id": "h624cb24445a7", "type": "biberon", "time": "2026-10-07T21:40:00", "ml": 125}, {"id": "h664f7e8f8095", "type": "panal", "time": "2026-10-07T22:20:00", "panalType": "caca"}, {"id": "h25c73e75c3b4", "type": "biberon", "time": "2026-10-07T22:50:00", "ml": 45}, {"id": "hb008a7f36ae9", "type": "biberon", "time": "2026-10-08T00:50:00", "ml": 25}, {"id": "he485016b6287", "type": "panal", "time": "2026-10-08T03:10:00", "panalType": "pis"}, {"id": "hdc45c03f3538", "type": "biberon", "time": "2026-10-08T03:25:00", "ml": 113}, {"id": "he2adc521bf2d", "type": "panal", "time": "2026-10-08T06:30:00", "panalType": "pis"}, {"id": "hc7461b494e15", "type": "biberon", "time": "2026-10-08T06:50:00", "ml": 45}, {"id": "h38056cd66193", "type": "biberon", "time": "2026-10-08T08:50:00", "ml": 90}, {"id": "hcdda2d06e8cf", "type": "panal", "time": "2026-10-08T09:50:00", "panalType": "pis"}, {"id": "hb227f53d4330", "type": "biberon", "time": "2026-10-08T10:45:00", "ml": 100}, {"id": "h76ec8498e113", "type": "biberon", "time": "2026-10-08T13:00:00", "ml": 85}, {"id": "h8eb20cdb1ca4", "type": "panal", "time": "2026-10-08T14:30:00", "panalType": "pis"}, {"id": "headf3fcb7546", "type": "biberon", "time": "2026-10-08T15:15:00", "ml": 100}, {"id": "h1f11d92c9227", "type": "panal", "time": "2026-10-08T16:30:00", "panalType": "caca"}, {"id": "h222274daaebf", "type": "biberon", "time": "2026-10-08T18:15:00", "ml": 100}, {"id": "h76f2cd29a36f", "type": "panal", "time": "2026-10-08T18:30:00", "panalType": "pis"}, {"id": "h87f8aae65fc1", "type": "panal", "time": "2026-10-08T20:30:00", "panalType": "pis"}, {"id": "h8f15fce68504", "type": "biberon", "time": "2026-10-08T21:05:00", "ml": 125}, {"id": "h513a986f9025", "type": "biberon", "time": "2026-10-08T23:45:00", "ml": 65}, {"id": "hc158f335cba3", "type": "panal", "time": "2026-10-08T23:45:00", "panalType": "pis"}, {"id": "h714ce4347d51", "type": "biberon", "time": "2026-10-09T04:00:00", "ml": 85}, {"id": "hd0a49cd6c852", "type": "panal", "time": "2026-10-09T04:00:00", "panalType": "pis"}, {"id": "he45bb8225688", "type": "biberon", "time": "2026-10-09T06:45:00", "ml": 90}, {"id": "h6d3e81392443", "type": "panal", "time": "2026-10-09T06:45:00", "panalType": "ambos"}, {"id": "he827d4a02e53", "type": "biberon", "time": "2026-10-09T10:15:00", "ml": 120}, {"id": "h72278c41561b", "type": "panal", "time": "2026-10-09T11:30:00", "panalType": "pis"}, {"id": "h28bee5af6e39", "type": "biberon", "time": "2026-10-09T12:20:00", "ml": 60}, {"id": "hdc8abe6033f7", "type": "biberon", "time": "2026-10-09T15:00:00", "ml": 100}, {"id": "h733779844388", "type": "panal", "time": "2026-10-09T17:08:00", "panalType": "pis"}, {"id": "hc074425a609f", "type": "biberon", "time": "2026-10-09T17:45:00", "ml": 105}, {"id": "hd7013f4b1a70", "type": "panal", "time": "2026-10-09T19:00:00", "panalType": "caca"}, {"id": "h46fda33dc7af", "type": "biberon", "time": "2026-10-09T20:20:00", "ml": 125}, {"id": "hc715c40c5d91", "type": "panal", "time": "2026-10-09T20:20:00", "panalType": "pis"}, {"id": "h7c0e8573e793", "type": "panal", "time": "2026-10-09T20:34:00", "panalType": "pis"}, {"id": "h3d3fa07295e9", "type": "biberon", "time": "2026-10-09T21:00:00", "ml": 55}, {"id": "h709b464c04af", "type": "biberon", "time": "2026-10-09T23:50:00", "ml": 95}, {"id": "hb6aa13d5f2f7", "type": "panal", "time": "2026-10-09T23:50:00", "panalType": "pis"}, {"id": "h3c0749257af1", "type": "panal", "time": "2026-10-10T03:00:00", "panalType": "pis"}, {"id": "h55fa458f1f19", "type": "biberon", "time": "2026-10-10T03:20:00", "ml": 75}, {"id": "he49d51d87c64", "type": "biberon", "time": "2026-10-10T06:17:00", "ml": 90}, {"id": "h14a08a476a87", "type": "panal", "time": "2026-10-10T06:17:00", "panalType": "pis"}, {"id": "h269c236c7b87", "type": "biberon", "time": "2026-10-10T09:00:00", "ml": 95}, {"id": "h620e3b33f3d8", "type": "biberon", "time": "2026-10-10T12:00:00", "ml": 90}, {"id": "h271eb1a6b1f1", "type": "panal", "time": "2026-10-10T12:00:00", "panalType": "pis"}, {"id": "h36c5b4d7e28e", "type": "biberon", "time": "2026-10-10T14:30:00", "ml": 115}, {"id": "h6a3410714d51", "type": "panal", "time": "2026-10-10T15:30:00", "panalType": "pis"}, {"id": "h54b468586eba", "type": "biberon", "time": "2026-10-10T18:45:00", "ml": 130}, {"id": "h77468ae8905b", "type": "panal", "time": "2026-10-10T19:40:00", "panalType": "pis"}, {"id": "hff06a702e2f", "type": "biberon", "time": "2026-10-10T19:50:00", "ml": 65}, {"id": "hd53834f3193c", "type": "biberon", "time": "2026-10-10T21:30:00", "ml": 125}, {"id": "h63b46b8e869f", "type": "panal", "time": "2026-10-10T21:40:00", "panalType": "caca"}, {"id": "hc511e7a37e81", "type": "biberon", "time": "2026-10-10T23:29:00", "ml": 25}, {"id": "hf23195863a76", "type": "biberon", "time": "2026-10-11T04:30:00", "ml": 135}, {"id": "h500b20dcb6e", "type": "panal", "time": "2026-10-11T04:30:00", "panalType": "pis"}, {"id": "he172db52ca58", "type": "biberon", "time": "2026-10-11T08:30:00", "ml": 75}, {"id": "h9360c3fe0183", "type": "panal", "time": "2026-10-11T09:00:00", "panalType": "pis"}, {"id": "h7a1b6160a6b4", "type": "biberon", "time": "2026-10-11T09:25:00", "ml": 90}, {"id": "hf157018267c4", "type": "biberon", "time": "2026-10-11T11:15:00", "ml": 60}, {"id": "h4c715a0cdd7c", "type": "panal", "time": "2026-10-11T11:20:00", "panalType": "pis"}, {"id": "h63d6c0e3befd", "type": "biberon", "time": "2026-10-11T12:00:00", "ml": 75}, {"id": "he442da7b9095", "type": "panal", "time": "2026-10-11T15:10:00", "panalType": "pis"}, {"id": "hd5f2f41402b1", "type": "panal", "time": "2026-10-11T15:10:00", "panalType": "pis"}, {"id": "h89c86b44fa8d", "type": "biberon", "time": "2026-10-11T16:00:00", "ml": 135}, {"id": "hbc10bf5d2fdf", "type": "biberon", "time": "2026-10-11T16:18:00", "ml": 25}, {"id": "hccc48bcf53a1", "type": "biberon", "time": "2026-10-11T19:00:00", "ml": 125}, {"id": "he5d69a6ec2f5", "type": "panal", "time": "2026-10-11T19:30:00", "panalType": "caca"}, {"id": "h7cfc3875394c", "type": "biberon", "time": "2026-10-11T21:00:00", "ml": 125}, {"id": "h45df382c043f", "type": "panal", "time": "2026-10-11T21:10:00", "panalType": "ambos"}, {"id": "h7c536f92f25e", "type": "biberon", "time": "2026-10-11T21:30:00", "ml": 25}, {"id": "h638c076e2bba", "type": "panal", "time": "2026-10-11T23:50:00", "panalType": "pis"}, {"id": "hab3b560c95ee", "type": "biberon", "time": "2026-10-12T00:15:00", "ml": 70}, {"id": "hcc53addc3e13", "type": "biberon", "time": "2026-10-12T02:20:00", "ml": 80}, {"id": "hb96367814c1f", "type": "panal", "time": "2026-10-12T02:20:00", "panalType": "pis"}, {"id": "hd72b2a405f12", "type": "biberon", "time": "2026-10-12T05:20:00", "ml": 30}, {"id": "heb6777a6e17c", "type": "panal", "time": "2026-10-12T05:20:00", "panalType": "pis"}, {"id": "hfb1020ac3703", "type": "panal", "time": "2026-10-12T05:20:00", "panalType": "pis"}, {"id": "h88bc9f4c3b79", "type": "biberon", "time": "2026-10-12T05:35:00", "ml": 55}, {"id": "he82c06e745f9", "type": "panal", "time": "2026-10-12T08:10:00", "panalType": "pis"}, {"id": "h978664de82e6", "type": "panal", "time": "2026-10-12T08:10:00", "panalType": "pis"}, {"id": "ha9ba907bfe36", "type": "biberon", "time": "2026-10-12T08:30:00", "ml": 90}, {"id": "h157d06f028ff", "type": "biberon", "time": "2026-10-12T11:30:00", "ml": 120}, {"id": "h6db9a48b3dbe", "type": "panal", "time": "2026-10-12T11:30:00", "panalType": "pis"}, {"id": "hdde922bd3388", "type": "biberon", "time": "2026-10-12T15:00:00", "ml": 130}, {"id": "h2e857631de9d", "type": "panal", "time": "2026-10-12T15:00:00", "panalType": "pis"}, {"id": "h42990cdf742b", "type": "biberon", "time": "2026-10-12T18:00:00", "ml": 85}, {"id": "h53cd610cf373", "type": "panal", "time": "2026-10-12T19:00:00", "panalType": "pis"}, {"id": "h7467362f5e5c", "type": "panal", "time": "2026-10-12T19:00:00", "panalType": "pis"}, {"id": "h566653ac2ab9", "type": "biberon", "time": "2026-10-12T21:00:00", "ml": 130}, {"id": "he130c2dff335", "type": "panal", "time": "2026-10-12T22:30:00", "panalType": "ambos"}, {"id": "h473b610e6a64", "type": "biberon", "time": "2026-10-12T23:45:00", "ml": 105}, {"id": "hf382c083b73a", "type": "panal", "time": "2026-10-12T23:45:00", "panalType": "pis"}, {"id": "h6bebd4f8fd72", "type": "biberon", "time": "2026-10-13T04:00:00", "ml": 95}, {"id": "hd5bc4094dded", "type": "panal", "time": "2026-10-13T04:00:00", "panalType": "pis"}, {"id": "h786614f7ce8d", "type": "biberon", "time": "2026-10-13T07:15:00", "ml": 95}, {"id": "hbfc004f64d86", "type": "panal", "time": "2026-10-13T07:15:00", "panalType": "pis"}, {"id": "hf2a090604f62", "type": "medida", "time": "2026-10-13T09:00:00", "weightKg": 4.42, "heightCm": 55.0}, {"id": "hd558a175dfe", "type": "biberon", "time": "2026-10-13T10:20:00", "ml": 120}, {"id": "hf3b1fff9f585", "type": "biberon", "time": "2026-10-13T13:15:00", "ml": 125}, {"id": "h396659970043", "type": "panal", "time": "2026-10-13T13:15:00", "panalType": "pis"}, {"id": "h1190a66fd7f7", "type": "biberon", "time": "2026-10-13T14:30:00", "ml": 85}, {"id": "hf510c7fee39f", "type": "biberon", "time": "2026-10-13T18:15:00", "ml": 120}, {"id": "ha4ea6d964a3", "type": "panal", "time": "2026-10-13T18:15:00", "panalType": "ambos"}, {"id": "h7f1c1156d6d", "type": "panal", "time": "2026-10-13T20:45:00", "panalType": "pis"}, {"id": "h3f4df319c125", "type": "biberon", "time": "2026-10-13T21:00:00", "ml": 120}]/*__END_HISTORICAL_DATA__*/;
+
+function loadEvents() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) { return []; }
+}
+function saveEvents(evs) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(evs)); }
+  catch (e) { console.error('No se pudo guardar', e); }
+}
+let events = loadEvents();
+
+// one-time import of the historical log
+try {
+  if (localStorage.getItem(IMPORT_FLAG_KEY) !== 'done' && HISTORICAL_DATA.length) {
+    const existingIds = new Set(events.map(e => e.id));
+    for (const rec of HISTORICAL_DATA) {
+      if (!existingIds.has(rec.id)) events.push(rec);
+    }
+    saveEvents(events);
+    localStorage.setItem(IMPORT_FLAG_KEY, 'done');
+  }
+} catch (e) { /* ignore */ }
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function fmtAgo(iso) {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'ahora';
+  if (mins < 60) return `${mins} min`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m > 0 ? `${h} h ${m} min` : `${h} h`;
+}
+function sameDay(iso, ref) {
+  const d = new Date(iso);
+  return d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth() && d.getDate() === ref.getDate();
+}
+function dateKey(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+function dayLabel(iso) {
+  const d = new Date(iso);
+  const today = new Date(), yest = new Date(); yest.setDate(today.getDate() - 1);
+  if (sameDay(iso, today)) return 'Hoy';
+  if (sameDay(iso, yest)) return 'Ayer';
+  return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
+}
+function todayLabelText() {
+  return new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+function isDepo(e) { return e.type === 'panal' && (e.panalType === 'caca' || e.panalType === 'ambos'); }
+function isPis(e) { return e.type === 'panal' && (e.panalType === 'pis' || e.panalType === 'ambos'); }
+
+function sortedEvents() {
+  return events.slice().sort((a, b) => new Date(b.time) - new Date(a.time));
+}
+
+/* ---------- TODAY VIEW ---------- */
+function renderToday() {
+  document.getElementById('todayLabel').textContent = todayLabelText();
+  const all = sortedEvents();
+  const today = new Date();
+  const todays = all.filter(e => sameDay(e.time, today));
+
+  const mlHoy = todays.filter(e => e.type === 'biberon').reduce((s, e) => s + (e.ml || 0), 0);
+  document.getElementById('mlHoy').innerHTML = `${mlHoy} <small>ml</small>`;
+
+  const depos = todays.filter(isDepo);
+  const pises = todays.filter(isPis);
+  document.getElementById('deposHoy').textContent = depos.length;
+  document.getElementById('deposLabel').textContent = `Deposiciones hoy · ${pises.length} pis`;
+
+  const lastOf = pred => { const f = all.find(pred); return f ? f.time : null; };
+  const lastMilk = lastOf(e => e.type === 'biberon');
+  const lastCaca = lastOf(isDepo);
+  const lastPis = lastOf(isPis);
+  const lastCheck = lastOf(e => e.type === 'check');
+
+  const rows = [
+    { label: 'Último biberón', dot: 'milk', iso: lastMilk, staleMin: 240 },
+    { label: 'Último pañal (caca)', dot: 'caca', iso: lastCaca, staleMin: 480 },
+    { label: 'Último pañal (pis)', dot: 'pis', iso: lastPis, staleMin: 240 },
+    { label: 'Última comprobación', dot: 'check', iso: lastCheck, staleMin: 180 },
+  ];
+  document.getElementById('sinceRow').innerHTML = rows.map(r => {
+    const ago = r.iso ? fmtAgo(r.iso) : '—';
+    const mins = r.iso ? Math.floor((Date.now() - new Date(r.iso).getTime()) / 60000) : 0;
+    const stale = r.iso && mins > r.staleMin;
+    return `<div class="since-item"><span class="who"><span class="dot ${r.dot}"></span>${r.label}</span><span class="ago ${stale?'stale':''}">${ago}</span></div>`;
+  }).join('');
+
+  const lastMeasure = all.find(e => e.type === 'medida');
+  const mc = document.getElementById('measureCard');
+  if (lastMeasure) {
+    const parts = [];
+    if (lastMeasure.weightKg != null) parts.push(`<div class="val"><b>${lastMeasure.weightKg} kg</b><div>Peso</div></div>`);
+    if (lastMeasure.heightCm != null) parts.push(`<div class="val"><b>${lastMeasure.heightCm} cm</b><div>Altura</div></div>`);
+    mc.innerHTML = `<div class="icon">📏</div><div class="vals">${parts.join('')}</div><div class="when">${dayLabel(lastMeasure.time)}<br>${fmtTime(lastMeasure.time)}</div>`;
+  } else {
+    mc.innerHTML = `<div class="icon">📏</div><div class="vals"><div class="val"><div>Sin medidas registradas todavía</div></div></div>`;
+  }
+}
+
+/* ---------- HISTORY VIEW ---------- */
+function entryHTML(e) {
+  if (e.type === 'biberon') {
+    return `<div class="entry"><div class="icon milk">🍼</div><div class="info"><div class="title">Biberón</div><div class="sub">${e.ml} ml${e.note?' · '+e.note:''}</div></div><div class="time">${fmtTime(e.time)}</div><button class="del" onclick="deleteEvent('${e.id}')">✕</button></div>`;
+  }
+  if (e.type === 'panal') {
+    const label = e.panalType === 'ambos' ? 'Pis y caca' : e.panalType === 'caca' ? 'Caca' : 'Pis';
+    return `<div class="entry"><div class="icon panal">🧷</div><div class="info"><div class="title">Cambio de pañal</div><div class="sub">${label}${e.note?' · '+e.note:''}</div></div><div class="time">${fmtTime(e.time)}</div><button class="del" onclick="deleteEvent('${e.id}')">✕</button></div>`;
+  }
+  if (e.type === 'medida') {
+    const parts = [];
+    if (e.weightKg != null) parts.push(`${e.weightKg} kg`);
+    if (e.heightCm != null) parts.push(`${e.heightCm} cm`);
+    return `<div class="entry"><div class="icon medida">📏</div><div class="info"><div class="title">Peso y altura</div><div class="sub">${parts.join(' · ')}${e.note?' · '+e.note:''}</div></div><div class="time">${fmtTime(e.time)}</div><button class="del" onclick="deleteEvent('${e.id}')">✕</button></div>`;
+  }
+  return `<div class="entry"><div class="icon check">👀</div><div class="info"><div class="title">Comprobación de pañal</div><div class="sub">${e.clean?'Limpio':'Sucio'}</div></div><div class="time">${fmtTime(e.time)}</div><button class="del" onclick="deleteEvent('${e.id}')">✕</button></div>`;
+}
+
+let historyDaysShown = 10;
+function renderHistory() {
+  const histEl = document.getElementById('history');
+  const all = sortedEvents();
+  if (all.length === 0) {
+    histEl.innerHTML = `<div class="empty">Todavía no hay eventos registrados.<br>Usa los botones de abajo para empezar.</div>`;
+    document.getElementById('loadMoreBtn').hidden = true;
+    return;
+  }
+  const groups = {}; const order = [];
+  for (const e of all) {
+    const key = dateKey(e.time);
+    if (!groups[key]) { groups[key] = []; order.push(key); }
+    groups[key].push(e);
+  }
+  const shown = order.slice(0, historyDaysShown);
+  histEl.innerHTML = shown.map(key => {
+    const list = groups[key];
+    return `<div class="day-group"><div class="day-label">${dayLabel(list[0].time)}</div>${list.map(entryHTML).join('')}</div>`;
+  }).join('');
+  const moreBtn = document.getElementById('loadMoreBtn');
+  moreBtn.hidden = shown.length >= order.length;
+}
+document.getElementById('loadMoreBtn').onclick = () => { historyDaysShown += 15; renderHistory(); };
+
+function deleteEvent(id) {
+  events = events.filter(e => e.id !== id);
+  saveEvents(events);
+  renderAll();
+}
+
+/* ---------- CALENDAR VIEW ---------- */
+let calYear, calMonth, selectedDate = null;
+(function initCal() {
+  const now = new Date();
+  calYear = now.getFullYear(); calMonth = now.getMonth();
+  selectedDate = dateKey(now.toISOString());
+})();
+
+function dayStats(key) {
+  const dayEvents = events.filter(e => dateKey(e.time) === key);
+  const ml = dayEvents.filter(e => e.type === 'biberon').reduce((s, e) => s + (e.ml || 0), 0);
+  const biberonCount = dayEvents.filter(e => e.type === 'biberon').length;
+  const caca = dayEvents.filter(isDepo).length;
+  const pis = dayEvents.filter(isPis).length;
+  return { ml, biberonCount, caca, pis, events: dayEvents.sort((a,b)=>new Date(a.time)-new Date(b.time)) };
+}
+
+function renderCalendar() {
+  const label = new Date(calYear, calMonth, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  document.getElementById('calMonthLabel').textContent = label;
+
+  const firstDow = (new Date(calYear, calMonth, 1).getDay() + 6) % 7; // Monday=0
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const todayKey = dateKey(new Date().toISOString());
+
+  let html = ['L','M','X','J','V','S','D'].map(d => `<div class="cal-dow">${d}</div>`).join('');
+  for (let i = 0; i < firstDow; i++) html += `<div class="cal-cell empty"></div>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${calYear}-${pad(calMonth+1)}-${pad(d)}`;
+    const st = dayStats(key);
+    const hasData = st.ml > 0 || st.biberonCount > 0 || st.caca > 0 || st.pis > 0;
+    const cls = ['cal-cell'];
+    if (key === todayKey) cls.push('today');
+    if (key === selectedDate) cls.push('selected');
+    if (!hasData) cls.push('no-data');
+    html += `<div class="${cls.join(' ')}" onclick="selectDay('${key}')">
+      <div class="daynum">${d}</div>
+      ${hasData ? `<div class="ml">${st.ml||0}ml</div><div class="depo">${st.caca}💩 ${st.pis}💧</div>` : ''}
+    </div>`;
+  }
+  document.getElementById('calGrid').innerHTML = html;
+  renderDayDetail();
+}
+function selectDay(key) { selectedDate = key; renderCalendar(); }
+document.getElementById('calPrev').onclick = () => { calMonth--; if (calMonth<0){calMonth=11;calYear--;} renderCalendar(); };
+document.getElementById('calNext').onclick = () => { calMonth++; if (calMonth>11){calMonth=0;calYear++;} renderCalendar(); };
+
+function renderDayDetail() {
+  const el = document.getElementById('dayDetail');
+  if (!selectedDate) { el.innerHTML = ''; return; }
+  const st = dayStats(selectedDate);
+  const d = new Date(selectedDate + 'T12:00:00');
+  const label = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (!st.events.length) {
+    el.innerHTML = `<div class="dd-head"><h3>${label}</h3></div><div class="empty">Sin eventos este día.</div>`;
+    return;
+  }
+  el.innerHTML = `
+    <div class="dd-head"><h3>${label}</h3></div>
+    <div class="dd-stats">
+      <div class="dd-stat milk"><b>${st.ml} ml</b><div>${st.biberonCount} tomas</div></div>
+      <div class="dd-stat diaper"><b>${st.caca}</b><div>deposiciones</div></div>
+      <div class="dd-stat"><b>${st.pis}</b><div>pis</div></div>
+    </div>
+    <div class="dd-list">${st.events.map(entryHTML).join('')}</div>`;
+}
+
+/* ---------- STATS VIEW ---------- */
+let currentPeriod = 'all';
+document.getElementById('periodRow').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-period]');
+  if (!btn) return;
+  currentPeriod = btn.dataset.period;
+  document.querySelectorAll('#periodRow button').forEach(b => b.classList.toggle('active', b === btn));
+  renderStats();
+});
+
+function periodEvents() {
+  if (currentPeriod === 'all') return events;
+  const days = parseInt(currentPeriod, 10);
+  const cutoff = Date.now() - days * 86400000;
+  return events.filter(e => new Date(e.time).getTime() >= cutoff);
+}
+
+function renderStats() {
+  const evs = periodEvents();
+  const biberones = evs.filter(e => e.type === 'biberon').sort((a,b) => new Date(a.time)-new Date(b.time));
+
+  const mlByDay = {};
+  for (const e of biberones) {
+    const k = dateKey(e.time);
+    mlByDay[k] = (mlByDay[k] || 0) + e.ml;
+  }
+  const dayTotals = Object.values(mlByDay);
+  const numDays = dayTotals.length;
+  const avgDaily = numDays ? Math.round(dayTotals.reduce((a,b)=>a+b,0) / numDays) : 0;
+  const minDaily = numDays ? Math.min(...dayTotals) : 0;
+  const maxDaily = numDays ? Math.max(...dayTotals) : 0;
+  const tomasPorDia = numDays ? (biberones.length / numDays) : 0;
+  const mediaPorToma = biberones.length ? Math.round(biberones.reduce((a,e)=>a+e.ml,0) / biberones.length) : 0;
+
+  document.getElementById('statsMilk').innerHTML = `
+    <div class="stat-row"><span class="k">Total diario medio</span><span class="v">${avgDaily} <small>ml</small></span></div>
+    <div class="stat-row"><span class="k">Rango diario</span><span class="v">${minDaily}–${maxDaily} <small>ml</small></span></div>
+    <div class="stat-row"><span class="k">Tomas por día</span><span class="v">${tomasPorDia.toFixed(1)}</span></div>
+    <div class="stat-row"><span class="k">Media por toma</span><span class="v">${mediaPorToma} <small>ml</small></span></div>`;
+
+  // intervals between consecutive biberón events
+  const gaps = [], gapsDay = [], gapsNight = [];
+  for (let i = 1; i < biberones.length; i++) {
+    const prev = new Date(biberones[i-1].time), cur = new Date(biberones[i].time);
+    const mins = (cur - prev) / 60000;
+    if (mins <= 0 || mins > 12*60) continue; // skip bad/overnight-missing-data gaps
+    gaps.push(mins);
+    const hour = prev.getHours();
+    if (hour >= 7 && hour < 22) gapsDay.push(mins); else gapsNight.push(mins);
+  }
+  const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null;
+  const fmtInterval = mins => {
+    if (mins == null) return '—';
+    const h = Math.floor(mins/60), m = Math.round(mins%60);
+    return h > 0 ? `${h} h ${pad(m)} min` : `${m} min`;
+  };
+  const avgAll = avg(gaps), avgDay = avg(gapsDay), avgNight = avg(gapsNight);
+  document.getElementById('statsInterval').innerHTML = `
+    <div class="stat-row"><span class="k">Intervalo medio general</span><span class="v">${fmtInterval(avgAll)}</span></div>
+    <div class="stat-row"><span class="k">Intervalo diurno medio</span><span class="v">${fmtInterval(avgDay)}</span></div>
+    <div class="stat-row"><span class="k">Intervalo nocturno medio</span><span class="v">${fmtInterval(avgNight)}</span></div>`;
+  document.getElementById('statsInterval').insertAdjacentHTML('beforeend', `<div class="stat-sub">Diurno = 07:00–22:00 · Nocturno = 22:00–07:00, según la hora de inicio de cada intervalo.</div>`);
+
+  const panales = evs.filter(e => e.type === 'panal');
+  const caca = panales.filter(isDepo).length;
+  const pis = panales.filter(isPis).length;
+  const depoByDay = {};
+  for (const e of panales) { if (isDepo(e)) depoByDay[dateKey(e.time)] = (depoByDay[dateKey(e.time)]||0)+1; }
+  const depoDayVals = Object.values(depoByDay);
+  const avgDepoDay = depoDayVals.length ? (depoDayVals.reduce((a,b)=>a+b,0)/depoDayVals.length) : 0;
+
+  document.getElementById('statsDiaper').innerHTML = `
+    <div class="stat-row"><span class="k">Deposiciones totales</span><span class="v">${caca}</span></div>
+    <div class="stat-row"><span class="k">Deposiciones por día (media)</span><span class="v">${avgDepoDay.toFixed(1)}</span></div>
+    <div class="stat-row"><span class="k">Pis totales</span><span class="v">${pis}</span></div>`;
+}
+
+/* ---------- TABS ---------- */
+document.getElementById('tabs').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-view]');
+  if (!btn) return;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b === btn));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + btn.dataset.view).classList.add('active');
+  if (btn.dataset.view === 'calendar') renderCalendar();
+  if (btn.dataset.view === 'stats') renderStats();
+});
+
+/* ---------- SHEETS (add event) ---------- */
+function nowTimeValue() { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function todayDateValue() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function toISO(dateStr, hhmm) { return `${dateStr}T${hhmm}:00`; }
+
+let panalSel = 'caca';
+let cleanSel = true;
+
+function openSheet(type) {
+  const overlay = document.getElementById('overlay');
+  const sheet = document.getElementById('sheet');
+  const t = nowTimeValue(), dte = todayDateValue();
+
+  if (type === 'milk') {
+    sheet.innerHTML = `
+      <h3>🍼 Biberón</h3>
+      <div class="field-row">
+        <div class="field"><label>Fecha</label><input type="date" id="fDate" value="${dte}"></div>
+        <div class="field"><label>Hora</label><input type="time" id="fTime" value="${t}"></div>
+      </div>
+      <div class="field">
+        <label>Mililitros</label>
+        <input type="number" id="fMl" inputmode="numeric" placeholder="ej. 90" min="0" step="5">
+        <div class="quick-ml">${[60,90,120,150,180].map(v=>`<button type="button" onclick="document.getElementById('fMl').value=${v}">${v}</button>`).join('')}</div>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn cancel" onclick="closeSheet()">Cancelar</button>
+        <button class="btn save" style="background:var(--milk)" onclick="saveMilk()">Guardar</button>
+      </div>`;
+  } else if (type === 'panal') {
+    panalSel = 'caca';
+    sheet.innerHTML = `
+      <h3>🧷 Cambio de pañal</h3>
+      <div class="field-row">
+        <div class="field"><label>Fecha</label><input type="date" id="fDate" value="${dte}"></div>
+        <div class="field"><label>Hora</label><input type="time" id="fTime" value="${t}"></div>
+      </div>
+      <div class="field"><label>Tipo</label>
+        <div class="seg" id="panalSeg" style="color:var(--diaper)">
+          <button type="button" data-v="pis" onclick="selectPanal('pis')">Pis</button>
+          <button type="button" data-v="caca" class="sel" onclick="selectPanal('caca')">Caca</button>
+          <button type="button" data-v="ambos" onclick="selectPanal('ambos')">Ambos</button>
+        </div>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn cancel" onclick="closeSheet()">Cancelar</button>
+        <button class="btn save" style="background:var(--diaper)" onclick="savePanal()">Guardar</button>
+      </div>`;
+  } else if (type === 'medida') {
+    sheet.innerHTML = `
+      <h3>📏 Peso y altura</h3>
+      <div class="field-row">
+        <div class="field"><label>Fecha</label><input type="date" id="fDate" value="${dte}"></div>
+        <div class="field"><label>Hora</label><input type="time" id="fTime" value="${t}"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Peso (kg)</label><input type="number" id="fWeight" inputmode="decimal" step="0.001" placeholder="ej. 4.420"></div>
+        <div class="field"><label>Altura (cm)</label><input type="number" id="fHeight" inputmode="decimal" step="0.1" placeholder="ej. 55"></div>
+      </div>
+      <div class="hint">Puedes rellenar solo uno de los dos campos.</div>
+      <div class="sheet-actions">
+        <button class="btn cancel" onclick="closeSheet()">Cancelar</button>
+        <button class="btn save" style="background:var(--measure)" onclick="saveMedida()">Guardar</button>
+      </div>`;
+  } else {
+    cleanSel = true;
+    sheet.innerHTML = `
+      <h3>👀 Comprobación de pañal</h3>
+      <div class="field-row">
+        <div class="field"><label>Fecha</label><input type="date" id="fDate" value="${dte}"></div>
+        <div class="field"><label>Hora</label><input type="time" id="fTime" value="${t}"></div>
+      </div>
+      <div class="field">
+        <div class="clean-toggle"><span id="cleanLabel">Pañal limpio</span>
+          <label class="switch"><input type="checkbox" id="fClean" checked onchange="cleanSel=this.checked; document.getElementById('cleanLabel').textContent = this.checked?'Pañal limpio':'Pañal sucio'"><span class="track"></span><span class="thumb"></span></label>
+        </div>
+        <div class="hint">Usa esto cuando compruebes el pañal y esté limpio — ayuda a acotar la hora aproximada de la próxima deposición.</div>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn cancel" onclick="closeSheet()">Cancelar</button>
+        <button class="btn save" style="background:var(--check)" onclick="saveCheck()">Guardar</button>
+      </div>`;
+  }
+  overlay.classList.add('open');
+}
+function closeSheet() { document.getElementById('overlay').classList.remove('open'); }
+function selectPanal(v) { panalSel = v; document.querySelectorAll('#panalSeg button').forEach(b => b.classList.toggle('sel', b.dataset.v===v)); }
+
+function getDateTime() {
+  const dte = document.getElementById('fDate').value;
+  const t = document.getElementById('fTime').value;
+  if (!dte || !t) return null;
+  return toISO(dte, t);
+}
+function saveMilk() {
+  const iso = getDateTime();
+  const ml = parseInt(document.getElementById('fMl').value, 10);
+  if (!iso || !ml || ml <= 0) { alert('Indica fecha, hora y mililitros válidos.'); return; }
+  events.push({ id: uid(), type: 'biberon', time: iso, ml });
+  saveEvents(events); closeSheet(); renderAll();
+}
+function savePanal() {
+  const iso = getDateTime();
+  if (!iso) { alert('Indica fecha y hora.'); return; }
+  events.push({ id: uid(), type: 'panal', time: iso, panalType: panalSel });
+  saveEvents(events); closeSheet(); renderAll();
+}
+function saveCheck() {
+  const iso = getDateTime();
+  if (!iso) { alert('Indica fecha y hora.'); return; }
+  events.push({ id: uid(), type: 'check', time: iso, clean: cleanSel });
+  saveEvents(events); closeSheet(); renderAll();
+}
+function saveMedida() {
+  const iso = getDateTime();
+  const w = parseFloat(document.getElementById('fWeight').value);
+  const h = parseFloat(document.getElementById('fHeight').value);
+  if (!iso || (isNaN(w) && isNaN(h))) { alert('Indica fecha/hora y al menos un valor (peso o altura).'); return; }
+  const rec = { id: uid(), type: 'medida', time: iso };
+  if (!isNaN(w)) rec.weightKg = w;
+  if (!isNaN(h)) rec.heightCm = h;
+  events.push(rec);
+  saveEvents(events); closeSheet(); renderAll();
+}
+
+function renderAll() {
+  renderToday();
+  renderHistory();
+  const calView = document.getElementById('view-calendar');
+  if (calView.classList.contains('active')) renderCalendar();
+  const statsView = document.getElementById('view-stats');
+  if (statsView.classList.contains('active')) renderStats();
+}
+
+/* ---------- CSV EXPORT ---------- */
+function csvEscape(val) {
+  if (val === null || val === undefined) return '';
+  const s = String(val);
+  return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function buildCSV() {
+  const cols = ['fecha','hora','tipo','ml','panal_tipo','panal_limpio','peso_kg','altura_cm','nota'];
+  const rows = [cols.join(';')];
+  const sorted = events.slice().sort((a,b) => new Date(a.time) - new Date(b.time));
+  for (const e of sorted) {
+    const d = new Date(e.time);
+    const fecha = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    const hora = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    let tipo = e.type === 'biberon' ? 'biberon' : e.type === 'panal' ? 'panal' : e.type === 'check' ? 'comprobacion' : 'medida';
+    const row = [
+      fecha, hora, tipo,
+      e.type === 'biberon' ? e.ml : '',
+      e.type === 'panal' ? e.panalType : '',
+      e.type === 'check' ? (e.clean ? 'si' : 'no') : '',
+      e.type === 'medida' && e.weightKg != null ? e.weightKg : '',
+      e.type === 'medida' && e.heightCm != null ? e.heightCm : '',
+      e.note || ''
+    ];
+    rows.push(row.map(csvEscape).join(';'));
+  }
+  return '﻿' + rows.join('\n');
+}
+
+async function exportCSV() {
+  const csv = buildCSV();
+  const filename = `registro-bebe-${todayDateValue()}.csv`;
+  try {
+    if (window.claude && typeof window.claude.use === 'function') {
+      const downloads = await window.claude.use('downloads');
+      if (downloads) {
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        await downloads.save({ filename, data: blob });
+        return;
+      }
+    }
+  } catch (e) { /* fall through to manual fallback */ }
+  showExportFallback(csv, filename);
+}
+
+function showExportFallback(csv, filename) {
+  const overlay = document.getElementById('overlay');
+  const sheet = document.getElementById('sheet');
+  sheet.innerHTML = `
+    <h3>⬇️ Exportar CSV</h3>
+    <div class="hint" style="margin-top:0;margin-bottom:10px;">La descarga automática no está disponible aquí. Copia el texto y pégalo en un archivo nuevo con extensión <b>.csv</b> (por ejemplo, en la app Archivos o en un gestor de notas), o pégalo directamente en una hoja de cálculo.</div>
+    <div class="export-sheet field"><textarea id="csvOut" readonly onclick="this.select()">${csv.replace(/</g,'&lt;')}</textarea></div>
+    <div class="sheet-actions">
+      <button class="btn cancel" onclick="closeSheet()">Cerrar</button>
+      <button class="btn save" style="background:var(--milk)" onclick="copyCSV()">Copiar</button>
+    </div>`;
+  overlay.classList.add('open');
+}
+async function copyCSV() {
+  const ta = document.getElementById('csvOut');
+  try {
+    await navigator.clipboard.writeText(ta.value);
+  } catch (e) {
+    ta.select();
+    try { document.execCommand('copy'); } catch (e2) { /* ignore */ }
+  }
+}
+document.getElementById('exportBtn').addEventListener('click', exportCSV);
+
+renderAll();
+setInterval(renderAll, 60000);
+</script>
+</body>
+</html>
+
+</body></html>
